@@ -20,6 +20,7 @@ import play.api.Logging
 import play.api.mvc.Results.Redirect
 import play.api.mvc.*
 import uk.gov.hmrc.auth.core.*
+import uk.gov.hmrc.auth.core.AffinityGroup.Organisation
 import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals.*
 import uk.gov.hmrc.auth.core.retrieve.~
 import uk.gov.hmrc.disaaccountfrontend.config.AppConfig
@@ -50,27 +51,33 @@ class AuthenticatedIdentifierAction @Inject() (
   override def invokeBlock[A](request: Request[A], block: IdentifierRequest[A] => Future[Result]): Future[Result] = {
     implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
 
-    authorised(Enrolment(enrolmentKey)).retrieve(authorisedEnrolments and credentials and email) {
-      case enrolments ~ credentials ~ email =>
-        val zref      = enrolments.getEnrolment(enrolmentKey).flatMap(_.getIdentifier(identifierKey)).map(_.value)
-        val sessionId = hc.sessionId.map(_.value)
+    authorised(Organisation and Enrolment(enrolmentKey))
+      .retrieve(authorisedEnrolments and credentials and email and affinityGroup) {
+        case enrolments ~ credentials ~ email ~ Some(Organisation) =>
+          val zref      = enrolments.getEnrolment(enrolmentKey).flatMap(_.getIdentifier(identifierKey)).map(_.value)
+          val sessionId = hc.sessionId.map(_.value)
 
-        (zref, credentials, sessionId) match {
-          case (Some(zref), Some(creds), Some(sessionId)) =>
-            block(IdentifierRequest(request, zref, creds.providerId, sessionId, email))
-          case (None, _, _)                               =>
-            logger.warn(
-              s"[AuthenticatedIdentifierAction][invokeBlock] User with enrolment [$enrolmentKey] was missing identifier [$identifierKey]"
-            )
-            Future.successful(Redirect(routes.UnauthorisedController.onPageLoad()))
-          case (_, None, _)                               =>
-            logger.warn("[AuthenticatedIdentifierAction][invokeBlock] User with DISA enrolment was missing credentials")
-            Future.successful(Redirect(routes.UnauthorisedController.onPageLoad()))
-          case (_, _, None)                               =>
-            logger.warn("[AuthenticatedIdentifierAction][invokeBlock] Request was missing a session ID")
-            Future.successful(Redirect(config.loginUrl, Map("continue" -> Seq(config.loginContinueUrl))))
-        }
-    } recover {
+          (zref, credentials, sessionId) match {
+            case (Some(zref), Some(creds), Some(sessionId)) =>
+              block(IdentifierRequest(request, zref, creds.providerId, sessionId, email))
+            case (None, _, _)                               =>
+              logger.warn(
+                s"[AuthenticatedIdentifierAction][invokeBlock] User with enrolment [$enrolmentKey] was missing identifier [$identifierKey]"
+              )
+              Future.successful(Redirect(routes.UnauthorisedController.onPageLoad()))
+            case (_, None, _)                               =>
+              logger.warn(
+                "[AuthenticatedIdentifierAction][invokeBlock] User with DISA enrolment was missing credentials"
+              )
+              Future.successful(Redirect(routes.UnauthorisedController.onPageLoad()))
+            case (_, _, None)                               =>
+              logger.warn("[AuthenticatedIdentifierAction][invokeBlock] Request was missing a session ID")
+              Future.successful(Redirect(config.loginUrl, Map("continue" -> Seq(config.loginContinueUrl))))
+          }
+        case _                                                     =>
+          logger.warn("[AuthenticatedIdentifierAction][invokeBlock] User does not have Organisation affinity")
+          Future.successful(Redirect(routes.UnauthorisedController.onPageLoad()))
+      } recover {
       case _: NoActiveSession        =>
         Redirect(config.loginUrl, Map("continue" -> Seq(config.loginContinueUrl)))
       case _: AuthorisationException =>
