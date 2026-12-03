@@ -18,6 +18,7 @@ package uk.gov.hmrc.disaaccountfrontend.utils
 
 import play.api.http.Status.{OK, UNAUTHORIZED}
 import play.api.libs.json.Json
+import uk.gov.hmrc.auth.core.AffinityGroup
 import uk.gov.hmrc.disaaccountfrontend.utils.WiremockHelper.stubPost
 
 trait CommonStubs {
@@ -43,6 +44,7 @@ trait CommonStubs {
               "state"       -> "Activated"
             )
           ),
+          "affinityGroup"        -> AffinityGroup.Organisation.toString,
           "email"                -> email
         )
         .toString()

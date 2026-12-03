@@ -19,7 +19,7 @@ package controllers.actions
 import play.api.mvc.Results.Ok
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
-import uk.gov.hmrc.auth.core.{Enrolment, EnrolmentIdentifier, Enrolments}
+import uk.gov.hmrc.auth.core.{AffinityGroup, Enrolment, EnrolmentIdentifier, Enrolments}
 import uk.gov.hmrc.disaaccountfrontend.controllers.actions.AuthenticatedIdentifierAction
 import uk.gov.hmrc.disaaccountfrontend.models.requests.IdentifierRequest
 import uk.gov.hmrc.http.SessionKeys
@@ -38,6 +38,32 @@ class IdentifierActionSpec extends BaseUnitSpec {
     FakeRequest().withSession(SessionKeys.sessionId -> testSessionId)
 
   "AuthenticatedIdentifierAction" should {
+
+    for {
+      (affinityDescription, affinity)    <- Seq(
+                                              "an Individual"                -> Some(AffinityGroup.Individual),
+                                              "an Agent"                     -> Some(AffinityGroup.Agent),
+                                              "a user with missing affinity" -> None
+                                            )
+      (enrolmentDescription, enrolments) <- Seq(
+                                              "no enrolment"    -> Enrolments(Set.empty),
+                                              "agent enrolment" -> Enrolments(Set(Enrolment(testAgentEnrolmentKey))),
+                                              "DISA enrolment"  -> testEnrolments
+                                            )
+    }
+      s"reject $affinityDescription with $enrolmentDescription" in {
+        val result = action(
+          successfulAuthConnector(
+            enrolments = enrolments,
+            affinityGroup = affinity
+          )
+        ).invokeBlock(sessionRequest, (_: IdentifierRequest[_]) => fail("Protected block was invoked"))
+
+        status(result)           shouldBe SEE_OTHER
+        redirectLocation(result) shouldBe Some(
+          uk.gov.hmrc.disaaccountfrontend.controllers.routes.UnauthorisedController.onPageLoad().url
+        )
+      }
 
     "call the block with the zref, credential id, session id and email when authorised" in {
       val result = action(successfulAuthConnector()).invokeBlock(
