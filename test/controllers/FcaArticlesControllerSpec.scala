@@ -18,13 +18,15 @@ package controllers
 
 import controllers.actions.FakeAccountMaintenanceGuardAction
 import org.jsoup.Jsoup
+import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.*
 import play.api.test.Helpers.*
 import play.api.test.*
+import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.Assign
 import uk.gov.hmrc.disaaccountfrontend.models.articles.FcaArticles
 import uk.gov.hmrc.disaaccountfrontend.models.articles.FcaArticles.{FcaArticle14, FcaArticle64}
-import uk.gov.hmrc.disaaccountfrontend.models.{Answers, UserAnswers}
+import uk.gov.hmrc.disaaccountfrontend.models.*
 import utils.BaseUnitSpec
 
 import scala.concurrent.Future
@@ -119,6 +121,33 @@ class FcaArticlesControllerSpec extends BaseUnitSpec {
         verify(mockUserAnswersRepository, never).set(any())
       }
 
+    }
+
+    "save the selected FCA articles, preserve existing updates and redirect to change of circumstances" in {
+      val existingUpdates = SessionUpdates(organisationTelephoneNumber = Assign(testOrgTelephoneNumber))
+      when(mockUserAnswersRepository.set(any())).thenReturn(Future.successful(true))
+      val application     = applicationBuilder(
+        sessionAnswers = Some(UserAnswers(testSessionId, existingUpdates))
+      ).build()
+
+      running(application) {
+        val request = FakeRequest(POST, fcaArticlesEndpoint)
+          .withFormUrlEncodedBody("value[0]" -> FcaArticle14.toString, "value[1]" -> FcaArticle64.toString)
+          .withHeaders("Csrf-Token" -> "nocheck")
+        val result  = route(application, request).value
+
+        status(result)                 shouldBe SEE_OTHER
+        redirectLocation(result).value shouldBe changeOfCircumstancesEndpoint
+
+        val captor = ArgumentCaptor.forClass(classOf[UserAnswers])
+        verify(mockUserAnswersRepository).set(captor.capture())
+
+        val savedAnswers  = captor.getValue
+        val savedArticles = savedAnswers.updates.fcaArticles.getEffectiveAnswer(None).value
+        savedAnswers.id                                  shouldBe testSessionId
+        savedArticles                                      should contain theSameElementsAs testFcaArticlesCheckedBoxes
+        savedAnswers.updates.organisationTelephoneNumber shouldBe existingUpdates.organisationTelephoneNumber
+      }
     }
   }
 }

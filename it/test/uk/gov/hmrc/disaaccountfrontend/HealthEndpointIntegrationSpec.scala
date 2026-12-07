@@ -16,6 +16,7 @@
 
 package uk.gov.hmrc.disaaccountfrontend
 
+import _root_.utils.InjectorSupport
 import org.scalatest.concurrent.{IntegrationPatience, ScalaFutures}
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -24,7 +25,7 @@ import play.api.Application
 import play.api.inject.guice.GuiceApplicationBuilder
 import scala.concurrent.ExecutionContext.Implicits.global
 import uk.gov.hmrc.http.client.HttpClientV2
-import uk.gov.hmrc.http.{HeaderCarrier, HttpReads, StringContextOps}
+import uk.gov.hmrc.http.*
 import uk.gov.hmrc.http.HttpReads.Implicits.readRaw
 
 class HealthEndpointIntegrationSpec
@@ -32,9 +33,10 @@ class HealthEndpointIntegrationSpec
     with Matchers
     with ScalaFutures
     with IntegrationPatience
-    with GuiceOneServerPerSuite:
+    with GuiceOneServerPerSuite
+    with InjectorSupport:
 
-  private val httpClient = app.injector.instanceOf[HttpClientV2]
+  private val httpClient = inject[HttpClientV2]
   private val baseUrl    = s"http://localhost:$port"
 
   override def fakeApplication(): Application =

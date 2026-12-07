@@ -16,8 +16,8 @@
 
 package models
 
-import play.api.libs.json.{JsNull, JsSuccess, Json}
-import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.{Assign, Clear, Unchanged}
+import play.api.libs.json.*
+import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.*
 import uk.gov.hmrc.disaaccountfrontend.models.ChangeInformationSelection.{AuthorisedUsers, OrganisationInformation}
 import uk.gov.hmrc.disaaccountfrontend.models.certificatesofauthority.FinancialOrganisation.{Bank, BuildingSociety}
 import uk.gov.hmrc.disaaccountfrontend.models.signatories.{Signatories, Signatory}
@@ -62,6 +62,15 @@ class SessionUpdatesSpec extends BaseUnitSpec {
           organisationTelephoneNumber = Unchanged,
           p2pPlatform = Assign(testP2pPlatform)
         )
+      )
+    }
+
+    "reject an unknown state in a cached field update" in {
+      val json = Json.obj("tradingName" -> Json.obj("state" -> "unexpected", "value" -> "Updated name"))
+
+      json.validate[SessionUpdates] shouldBe JsError(
+        JsPath \ "tradingName" \ "state",
+        "Unknown answer update state: unexpected"
       )
     }
 

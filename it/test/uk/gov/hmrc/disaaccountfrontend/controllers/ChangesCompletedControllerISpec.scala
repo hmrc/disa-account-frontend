@@ -44,7 +44,7 @@ class ChangesCompletedControllerISpec extends BaseIntegrationSpec {
       .overrides(play.api.inject.bind[MongoComponent].toInstance(mockMongoComponent))
       .build()
 
-  private val repo: UserAnswersRepository = app.injector.instanceOf[UserAnswersRepository]
+  private val repo: UserAnswersRepository = inject[UserAnswersRepository]
 
   override def beforeEach(): Unit = {
     super.beforeEach()
