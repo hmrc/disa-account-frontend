@@ -5,13 +5,14 @@ object CodeCoverageSettings {
 
   private val excludedPackages: Seq[String] = Seq(
     "<empty>",
-    ".*Reverse.*",
-    "uk.gov.hmrc.BuildInfo",
+    ".*\\$anon.*",
+    "Reverse.*",
     "app.*",
     "prod.*",
     ".*Routes.*",
     "testOnly.*",
     "testOnlyDoNotUseInAppConf.*",
+    "uk.gov.hmrc.BuildInfo",
     "uk.gov.hmrc.disaaccountfrontend.models.CorrespondenceAddress",
     "uk.gov.hmrc.disaaccountfrontend.models.certificatesofauthority.CertificatesOfAuthority",
     "uk.gov.hmrc.disaaccountfrontend.models.emailverification.SendEmailVerificationCodeRequest",
@@ -22,7 +23,7 @@ object CodeCoverageSettings {
     "uk.gov.hmrc.disaaccountfrontend.models.registration.OrganisationEmail"
   )
 
-  val settings: Seq[Setting[_]] = Seq(
+  val settings: Seq[Setting[?]] = Seq(
     ScoverageKeys.coverageExcludedPackages := excludedPackages.mkString(";"),
     ScoverageKeys.coverageMinimumStmtTotal := 90,
     ScoverageKeys.coverageFailOnMinimum := true,
