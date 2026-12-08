@@ -16,9 +16,9 @@
 
 package utils
 
-import controllers.actions.{FakeAccountMaintenanceGuardAction, FakeDataRetrievalAction, FakeIdentifierAction}
+import controllers.actions.*
 import org.mockito.Mockito
-import org.scalatest.{BeforeAndAfterEach, EitherValues, OptionValues}
+import org.scalatest.*
 import org.scalatest.concurrent.ScalaFutures
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
@@ -31,9 +31,9 @@ import play.api.inject.guice.GuiceApplicationBuilder
 import play.api.test.Helpers.stubControllerComponents
 import play.api.test.{DefaultAwaitTimeout, FakeRequest}
 import uk.gov.hmrc.auth.core.AuthConnector
-import uk.gov.hmrc.disaaccountfrontend.config.{AppConfig, InternalAuthTokenInitialiser, NoOpInternalAuthTokenInitialiser}
-import uk.gov.hmrc.disaaccountfrontend.connectors.{EmailVerificationConnector, RegistrationConnector, ReportingWindowConnector}
-import uk.gov.hmrc.disaaccountfrontend.controllers.actions.{AccountMaintenanceGuardAction, AuthenticatedIdentifierAction, DataRetrievalAction, IdentifierAction}
+import uk.gov.hmrc.disaaccountfrontend.config.*
+import uk.gov.hmrc.disaaccountfrontend.connectors.*
+import uk.gov.hmrc.disaaccountfrontend.controllers.actions.*
 import uk.gov.hmrc.disaaccountfrontend.models.{Answers, UserAnswers}
 import uk.gov.hmrc.disaaccountfrontend.repositories.UserAnswersRepository
 import uk.gov.hmrc.http.HeaderCarrier
@@ -51,7 +51,8 @@ abstract class BaseUnitSpec
     with MockitoSugar
     with DefaultAwaitTimeout
     with GuiceOneAppPerSuite
-    with TestData
+    with InjectorSupport
+    with utils.TestData
     with TestEndpoints
     with AuthTestSupport {
 
@@ -136,8 +137,8 @@ abstract class BaseUnitSpec
       )
   }
 
-  implicit def messages(implicit app: Application): Messages =
-    app.injector.instanceOf[MessagesApi].preferred(FakeRequest())
+  implicit def messages(implicit application: Application): Messages =
+    application.injector.instanceOf[MessagesApi].preferred(FakeRequest())
 
   def messages(key: String)(implicit app: Application): String = messages(app).messages(key)
 }

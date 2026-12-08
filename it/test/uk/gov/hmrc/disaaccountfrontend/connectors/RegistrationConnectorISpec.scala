@@ -16,17 +16,19 @@
 
 package uk.gov.hmrc.disaaccountfrontend.connectors
 
-import play.api.http.Status.{INTERNAL_SERVER_ERROR, NOT_FOUND, OK}
+import com.github.tomakehurst.wiremock.client.WireMock.*
+import play.api.http.Status.*
 import play.api.libs.json.Json
 import play.api.test.Helpers.await
-import uk.gov.hmrc.disaaccountfrontend.models.registration.RegistrationDetails
+import uk.gov.hmrc.disaaccountfrontend.models.isaproducts.IsaProducts
+import uk.gov.hmrc.disaaccountfrontend.models.registration.{RegistrationDetails, UpdateRegistrationDetailsRequest}
 import uk.gov.hmrc.disaaccountfrontend.utils.BaseIntegrationSpec
 import uk.gov.hmrc.disaaccountfrontend.utils.WiremockHelper.stubGet
 import uk.gov.hmrc.http.UpstreamErrorResponse
 
 class RegistrationConnectorISpec extends BaseIntegrationSpec {
 
-  val connector: RegistrationConnector = app.injector.instanceOf[RegistrationConnector]
+  val connector: RegistrationConnector = inject[RegistrationConnector]
 
   val registrationUrl: String = s"/disa-account/registration/$testZref"
 
@@ -57,6 +59,33 @@ class RegistrationConnectorISpec extends BaseIntegrationSpec {
       result shouldBe Some(testRegistrationDetails.copy(liaisonOfficers = Some(testLiaisonOfficers)))
     }
 
+    "read the ISA product selections and the change under review flag" in {
+      val responseBody = Json.obj(
+        "isaProducts"                  -> Json.obj(
+          "isaProducts"                 -> Json.arr("cashIsas", "innovativeFinanceIsas"),
+          "innovativeFinancialProducts" -> Json.arr("peerToPeerLoansAndHave36HPermissions", "crowdfundedDebentures"),
+          "p2pPlatform"                 -> testP2pPlatform,
+          "p2pPlatformNumber"           -> testP2pPlatformNumber
+        ),
+        "isaProductsChangeUnderReview" -> true
+      )
+      stubGet(registrationUrl, OK, responseBody.toString)
+
+      await(connector.getRegistrationDetails(testZref)) shouldBe Some(
+        RegistrationDetails(
+          isaProducts = Some(
+            IsaProducts(
+              isaProducts = Some(testIsaProductSelections),
+              innovativeFinancialProducts = Some(testInnovativeFinancialProductSelections),
+              p2pPlatform = Some(testP2pPlatform),
+              p2pPlatformNumber = Some(testP2pPlatformNumber)
+            )
+          ),
+          isaProductsChangeUnderReview = true
+        )
+      )
+    }
+
     "return None when the backend returns a 404" in {
       stubGet(registrationUrl, NOT_FOUND, """{"statusCode":404,"message":"Not found"}""")
 
@@ -71,6 +100,25 @@ class RegistrationConnectorISpec extends BaseIntegrationSpec {
       val result = await(connector.getRegistrationDetails(testZref).failed)
 
       result shouldBe an[UpstreamErrorResponse]
+    }
+  }
+
+  "RegistrationConnector.updateRegistrationDetails" should {
+
+    "send empty selections and false flags while omitting absent fields" in {
+      val details      = UpdateRegistrationDetailsRequest(
+        innovativeFinancialProducts = Some(Seq.empty),
+        organisationEmailVerified = Some(false)
+      )
+      val expectedBody = Json.obj(
+        "innovativeFinancialProducts" -> Json.arr(),
+        "organisationEmailVerified"   -> false
+      )
+      stubFor(put(urlEqualTo(registrationUrl)).willReturn(ok()))
+
+      await(connector.updateRegistrationDetails(testZref, details))
+
+      verify(putRequestedFor(urlEqualTo(registrationUrl)).withRequestBody(equalToJson(expectedBody.toString)))
     }
   }
 }

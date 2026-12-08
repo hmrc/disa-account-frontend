@@ -23,8 +23,14 @@ import org.scalatestplus.play.guice.GuiceOneAppPerSuite
 import play.api.Application
 import play.api.test.FakeRequest
 import play.api.inject.guice.GuiceApplicationBuilder
+import utils.InjectorSupport
 
-class ErrorHandlerSpec extends AnyWordSpec with Matchers with GuiceOneAppPerSuite with ScalaFutures {
+class ErrorHandlerSpec
+    extends AnyWordSpec
+    with Matchers
+    with GuiceOneAppPerSuite
+    with InjectorSupport
+    with ScalaFutures {
 
   override def fakeApplication(): Application =
     new GuiceApplicationBuilder()
@@ -32,7 +38,7 @@ class ErrorHandlerSpec extends AnyWordSpec with Matchers with GuiceOneAppPerSuit
       .build()
 
   private val fakeRequest = FakeRequest("GET", "/")
-  private val handler     = app.injector.instanceOf[ErrorHandler]
+  private val handler     = inject[ErrorHandler]
 
   "standardErrorTemplate" should {
     "render HTML" in {

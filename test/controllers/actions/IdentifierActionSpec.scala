@@ -17,9 +17,10 @@
 package controllers.actions
 
 import play.api.mvc.Results.Ok
+import play.api.mvc.BodyParsers
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
-import uk.gov.hmrc.auth.core.{Enrolment, EnrolmentIdentifier, Enrolments}
+import uk.gov.hmrc.auth.core.*
 import uk.gov.hmrc.disaaccountfrontend.controllers.actions.AuthenticatedIdentifierAction
 import uk.gov.hmrc.disaaccountfrontend.models.requests.IdentifierRequest
 import uk.gov.hmrc.http.SessionKeys
@@ -29,7 +30,7 @@ import scala.concurrent.Future
 
 class IdentifierActionSpec extends BaseUnitSpec {
 
-  val defaultBodyParser: play.api.mvc.BodyParsers.Default = app.injector.instanceOf[play.api.mvc.BodyParsers.Default]
+  val defaultBodyParser: BodyParsers.Default = inject[BodyParsers.Default]
 
   def action(authConnector: uk.gov.hmrc.auth.core.AuthConnector): AuthenticatedIdentifierAction =
     new AuthenticatedIdentifierAction(authConnector, mockAppConfig, defaultBodyParser)
@@ -107,6 +108,18 @@ class IdentifierActionSpec extends BaseUnitSpec {
 
       status(result)             shouldBe SEE_OTHER
       redirectLocation(result).get should startWith(authLoginStubSignInEndpoint)
+    }
+
+    "redirect to unauthorised when auth rejects the user's enrolments" in {
+      val result = action(failingAuthConnector(InsufficientEnrolments())).invokeBlock(
+        sessionRequest,
+        (_: IdentifierRequest[_]) => Future.successful(Ok("should not reach here"))
+      )
+
+      status(result)         shouldBe SEE_OTHER
+      redirectLocation(result) should contain(
+        uk.gov.hmrc.disaaccountfrontend.controllers.routes.UnauthorisedController.onPageLoad().url
+      )
     }
   }
 }

@@ -40,7 +40,7 @@ class AddedSignatoryControllerISpec extends BaseIntegrationSpec {
       .overrides(play.api.inject.bind[MongoComponent].toInstance(mockMongoComponent))
       .build()
 
-  private val repo = app.injector.instanceOf[UserAnswersRepository]
+  private val repo = inject[UserAnswersRepository]
 
   override def beforeEach(): Unit = {
     super.beforeEach()

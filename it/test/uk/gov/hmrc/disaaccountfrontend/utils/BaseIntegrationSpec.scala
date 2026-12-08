@@ -27,7 +27,7 @@ import play.api.libs.ws.WSClient
 import play.api.test.DefaultAwaitTimeout
 import uk.gov.hmrc.disaaccountfrontend.utils.WiremockHelper.{wiremockHost, wiremockPort}
 import uk.gov.hmrc.http.HeaderCarrier
-import utils.TestData
+import utils.{InjectorSupport, TestData}
 
 import scala.concurrent.ExecutionContext
 
@@ -40,6 +40,7 @@ trait BaseIntegrationSpec
     with DefaultAwaitTimeout
     with WiremockHelper
     with CommonStubs
+    with InjectorSupport
     with TestData {
 
   implicit val hc: HeaderCarrier = HeaderCarrier()
@@ -55,15 +56,19 @@ trait BaseIntegrationSpec
 
   def config: Map[String, Any] =
     Map(
-      "auditing.enabled"                                  -> "false",
-      "create-internal-auth-token-on-start"               -> false,
-      "microservice.services.auth.host"                   -> wiremockHost,
-      "microservice.services.auth.port"                   -> wiremockPort.toString,
-      "microservice.services.disa-account.host"           -> wiremockHost,
-      "microservice.services.disa-account.port"           -> wiremockPort.toString,
-      "mongodb.uri"                                       -> "mongodb://localhost:27017/disa-account-frontend-it",
-      "play.filters.csrf.header.bypassHeaders.Csrf-Token" -> "nocheck",
-      "http-verbs.retries.intervals"                      -> Seq("1ms", "1ms", "1ms")
+      "auditing.enabled"                                   -> "false",
+      "create-internal-auth-token-on-start"                -> false,
+      "microservice.services.auth.host"                    -> wiremockHost,
+      "microservice.services.auth.port"                    -> wiremockPort.toString,
+      "microservice.services.disa-account.host"            -> wiremockHost,
+      "microservice.services.disa-account.port"            -> wiremockPort.toString,
+      "microservice.services.email-verification.host"      -> wiremockHost,
+      "microservice.services.email-verification.port"      -> wiremockPort.toString,
+      "microservice.services.disa-returns-submission.host" -> wiremockHost,
+      "microservice.services.disa-returns-submission.port" -> wiremockPort.toString,
+      "mongodb.uri"                                        -> "mongodb://localhost:27017/disa-account-frontend-it",
+      "play.filters.csrf.header.bypassHeaders.Csrf-Token"  -> "nocheck",
+      "http-verbs.retries.intervals"                       -> Seq("1ms", "1ms", "1ms")
     )
 
   override def beforeAll(): Unit = {
@@ -81,7 +86,7 @@ trait BaseIntegrationSpec
     super.beforeEach()
   }
 
-  implicit val mat: Materializer                  = app.injector.instanceOf[Materializer]
-  implicit val ws: WSClient                       = app.injector.instanceOf[WSClient]
-  implicit val executionContext: ExecutionContext = app.injector.instanceOf[ExecutionContext]
+  implicit val mat: Materializer                  = inject[Materializer]
+  implicit val ws: WSClient                       = inject[WSClient]
+  implicit val executionContext: ExecutionContext = inject[ExecutionContext]
 }
