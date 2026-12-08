@@ -19,6 +19,7 @@ package utils
 import uk.gov.hmrc.auth.core._
 import uk.gov.hmrc.auth.core.authorise.Predicate
 import uk.gov.hmrc.auth.core.retrieve._
+import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals
 import uk.gov.hmrc.http.HeaderCarrier
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -28,14 +29,22 @@ trait AuthTestSupport extends TestData {
   protected def successfulAuthConnector(
     enrolments: Enrolments = testEnrolments,
     credentials: Option[Credentials] = Some(testCredentials),
-    email: Option[String] = Some(testSignatoryEmail)
+    email: Option[String] = Some(testSignatoryEmail),
+    affinityGroup: Option[AffinityGroup] = Some(AffinityGroup.Organisation)
   ): AuthConnector =
     new AuthConnector {
       override def authorise[A](predicate: Predicate, retrieval: Retrieval[A])(implicit
         hc: HeaderCarrier,
         ec: ExecutionContext
       ): Future[A] = {
-        val result: Enrolments ~ Option[Credentials] ~ Option[String] = new ~(new ~(enrolments, credentials), email)
+        require(
+          predicate == (AffinityGroup.Organisation and Enrolment(testDisaEnrolmentKey)),
+          s"Unexpected auth predicate: $predicate"
+        )
+        require(
+          retrieval == (Retrievals.authorisedEnrolments and Retrievals.credentials and Retrievals.email and Retrievals.affinityGroup)
+        )
+        val result = new ~(new ~(new ~(enrolments, credentials), email), affinityGroup)
         Future.successful(result.asInstanceOf[A])
       }
     }

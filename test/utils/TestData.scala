@@ -40,11 +40,24 @@ trait TestData {
   val testZref: String         = f"Z${ThreadLocalRandom.current().nextInt(10000)}%04d"
   val testCredentialId: String = "cred-1234"
   val testSessionId: String    = "session-1234"
+  val testBearerToken: String  = "Bearer test-token"
+
+  val testDisaEnrolmentKey: String         = "HMRC-DISA-ORG"
+  val testAgentEnrolmentKey: String        = "HMRC-AS-AGENT"
+  val testZReferenceIdentifierKey: String  = "ZREF"
+  val testActivatedEnrolmentStatus: String = "Activated"
+  val testProviderType: String             = "GovernmentGateway"
 
   val testEnrolments: Enrolments   = Enrolments(
-    Set(Enrolment("HMRC-DISA-ORG", Seq(EnrolmentIdentifier("ZREF", testZref)), "Activated"))
+    Set(
+      Enrolment(
+        testDisaEnrolmentKey,
+        Seq(EnrolmentIdentifier(testZReferenceIdentifierKey, testZref)),
+        testActivatedEnrolmentStatus
+      )
+    )
   )
-  val testCredentials: Credentials = Credentials(testCredentialId, "GovernmentGateway")
+  val testCredentials: Credentials = Credentials(testCredentialId, testProviderType)
 
   val testCorrespondenceAddress: CorrespondenceAddress = CorrespondenceAddress(
     addressLine1 = Some("1 Test Street"),
