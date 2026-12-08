@@ -24,10 +24,10 @@ import play.api.libs.json.Json
 import play.api.mvc.{AnyContentAsEmpty, AnyContentAsFormUrlEncoded}
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
-import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.{Assign, Clear, Unchanged}
+import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.*
 import uk.gov.hmrc.disaaccountfrontend.models.isaproducts.InnovativeFinancialProduct.CrowdFundedDebentures
 import uk.gov.hmrc.disaaccountfrontend.models.isaproducts.IsaProduct
-import uk.gov.hmrc.disaaccountfrontend.models.isaproducts.IsaProduct.{CashIsas, InnovativeFinanceIsas, StocksAndSharesIsas}
+import uk.gov.hmrc.disaaccountfrontend.models.isaproducts.IsaProduct.*
 import uk.gov.hmrc.disaaccountfrontend.models.{SessionUpdates, UserAnswers}
 import uk.gov.hmrc.disaaccountfrontend.repositories.UserAnswersRepository
 import uk.gov.hmrc.disaaccountfrontend.utils.BaseIntegrationSpec
@@ -47,7 +47,7 @@ class ChangeProductsControllerISpec extends BaseIntegrationSpec {
       .overrides(play.api.inject.bind[MongoComponent].toInstance(mockMongoComponent))
       .build()
 
-  private val repo: UserAnswersRepository = app.injector.instanceOf[UserAnswersRepository]
+  private val repo: UserAnswersRepository = inject[UserAnswersRepository]
 
   override def beforeEach(): Unit = {
     super.beforeEach()

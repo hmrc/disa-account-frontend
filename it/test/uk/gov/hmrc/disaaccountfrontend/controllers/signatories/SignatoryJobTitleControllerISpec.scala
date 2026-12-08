@@ -40,7 +40,7 @@ class SignatoryJobTitleControllerISpec extends BaseIntegrationSpec {
       .overrides(play.api.inject.bind[MongoComponent].toInstance(mockMongoComponent))
       .build()
 
-  val repo: UserAnswersRepository = app.injector.instanceOf[UserAnswersRepository]
+  val repo: UserAnswersRepository = inject[UserAnswersRepository]
 
   override def beforeEach(): Unit = {
     super.beforeEach()

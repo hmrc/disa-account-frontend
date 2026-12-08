@@ -28,7 +28,7 @@ import uk.gov.hmrc.disaaccountfrontend.models.AnswerUpdate.{Assign, Clear}
 import uk.gov.hmrc.disaaccountfrontend.models.certificatesofauthority.FinancialOrganisation.Bank
 import uk.gov.hmrc.disaaccountfrontend.models.requests.{DataRequest, IdentifierRequest}
 import uk.gov.hmrc.disaaccountfrontend.models.signatories.{Signatories, Signatory}
-import uk.gov.hmrc.disaaccountfrontend.models.{Answers, SessionUpdates, UserAnswers}
+import uk.gov.hmrc.disaaccountfrontend.models.*
 import uk.gov.hmrc.disaaccountfrontend.repositories.UserAnswersRepository
 import utils.BaseUnitSpec
 
@@ -38,7 +38,7 @@ class DataRetrievalActionSpec extends BaseUnitSpec {
 
   private val updatedOrgTelephoneNumber = "07777777777"
 
-  val errorHandler: ErrorHandler = app.injector.instanceOf[ErrorHandler]
+  val errorHandler: ErrorHandler = inject[ErrorHandler]
 
   class Harness(
     registrationConnector: RegistrationConnector,
