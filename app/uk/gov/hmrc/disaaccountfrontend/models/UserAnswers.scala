@@ -24,7 +24,8 @@ import java.time.Instant
 case class UserAnswers(
   id: String,
   updates: SessionUpdates = SessionUpdates(),
-  lastUpdated: Instant = Instant.now()
+  lastUpdated: Instant = Instant.now(),
+  pendingClientZReference: Option[String] = None
 )
 
 object UserAnswers {

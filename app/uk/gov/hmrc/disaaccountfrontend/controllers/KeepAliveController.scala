@@ -27,7 +27,7 @@ class KeepAliveController @Inject() (
   identify: IdentifierAction
 ) extends FrontendBaseController {
 
-  def keepAlive(): Action[AnyContent] = identify { _ =>
+  def keepAlive(): Action[AnyContent] = identify.forSession { _ =>
     Ok
   }
 }

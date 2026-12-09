@@ -16,13 +16,20 @@
 
 package controllers.actions
 
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.Mockito.{verifyNoInteractions, when}
 import play.api.mvc.Results.Ok
 import play.api.mvc.BodyParsers
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import uk.gov.hmrc.auth.core.*
-import uk.gov.hmrc.disaaccountfrontend.controllers.actions.AuthenticatedIdentifierAction
+import uk.gov.hmrc.auth.core.retrieve.v2.Retrievals.credentials
+import uk.gov.hmrc.disaaccountfrontend.connectors.AgentPreferencesConnector
+import uk.gov.hmrc.disaaccountfrontend.controllers.actions.{AgentIdentifierAction, AuthenticatedIdentifierAction}
+import uk.gov.hmrc.disaaccountfrontend.controllers.agent.routes.ClientSearchController
+import uk.gov.hmrc.disaaccountfrontend.controllers.routes.ManageIsasController
 import uk.gov.hmrc.disaaccountfrontend.models.requests.IdentifierRequest
+import uk.gov.hmrc.disaaccountfrontend.validators.RegexZReferenceValidator
 import uk.gov.hmrc.http.SessionKeys
 import utils.BaseUnitSpec
 
@@ -33,12 +40,115 @@ class IdentifierActionSpec extends BaseUnitSpec {
   val defaultBodyParser: BodyParsers.Default = inject[BodyParsers.Default]
 
   def action(authConnector: uk.gov.hmrc.auth.core.AuthConnector): AuthenticatedIdentifierAction =
-    new AuthenticatedIdentifierAction(authConnector, mockAppConfig, defaultBodyParser)
+    new AuthenticatedIdentifierAction(
+      authConnector,
+      mockAppConfig,
+      defaultBodyParser,
+      mock[AgentIdentifierAction],
+      mock[AgentPreferencesConnector],
+      new RegexZReferenceValidator
+    )
 
   def sessionRequest: FakeRequest[play.api.mvc.AnyContentAsEmpty.type] =
     FakeRequest().withSession(SessionKeys.sessionId -> testSessionId)
 
+  private def agentAction(preferences: AgentPreferencesConnector): AuthenticatedIdentifierAction = {
+    when(mockAppConfig.agentEnrolmentKey).thenReturn(testAgentEnrolmentKey)
+    val predicate = AffinityGroup.Agent and Enrolment(testAgentEnrolmentKey)
+    when(mockAuthConnector.authorise(eqTo(predicate), eqTo(credentials))(any(), any()))
+      .thenReturn(Future.successful(Some(testCredentials)))
+
+    new AuthenticatedIdentifierAction(
+      failingAuthConnector(UnsupportedAffinityGroup()),
+      mockAppConfig,
+      defaultBodyParser,
+      new AgentIdentifierAction(mockAuthConnector, mockAppConfig, defaultBodyParser),
+      preferences,
+      new RegexZReferenceValidator
+    )
+  }
+
+  "AuthenticatedIdentifierAction.forSession" should {
+    "supply the agent session id without looking up a confirmed client" in {
+      val preferences = mock[AgentPreferencesConnector]
+      val result      = agentAction(preferences).forSession.invokeBlock(
+        sessionRequest,
+        request => Future.successful(Ok(request.sessionId))
+      )
+
+      contentAsString(result) shouldBe testSessionId
+      verifyNoInteractions(preferences)
+    }
+  }
+
+  "AuthenticatedIdentifierAction.forPortal" should {
+    "supply the saved client reference and identify the request as an agent request" in {
+      val preferences = mock[AgentPreferencesConnector]
+      val reference   = canonicalClientZReference
+      when(preferences.get()(any())).thenReturn(Future.successful(Some(reference)))
+
+      val result = agentAction(preferences).forPortal.invokeBlock(
+        sessionRequest,
+        request => {
+          request.zReference   shouldBe reference
+          request.credentialId shouldBe testCredentialId
+          request.sessionId    shouldBe testSessionId
+          request.isAgent      shouldBe true
+          Future.successful(Ok)
+        }
+      )
+
+      status(result) shouldBe OK
+    }
+
+    "direct an agent to search when their saved client reference is missing or invalid" in {
+      val preferences = mock[AgentPreferencesConnector]
+      val identify    = agentAction(preferences)
+
+      Seq(None, Some(invalidClientZReference)).foreach { reference =>
+        when(preferences.get()(any())).thenReturn(Future.successful(reference))
+        val result = identify.forPortal.invokeBlock(sessionRequest, _ => fail("The portal action was invoked"))
+
+        redirectLocation(result) shouldBe Some(ClientSearchController.onPageLoad().url)
+      }
+    }
+
+    "fall back to the organisation's own enrolment without looking up agent preferences" in {
+      when(mockAppConfig.agentEnrolmentKey).thenReturn(testAgentEnrolmentKey)
+      val preferences = mock[AgentPreferencesConnector]
+      val identify    = new AuthenticatedIdentifierAction(
+        successfulAuthConnector(),
+        mockAppConfig,
+        defaultBodyParser,
+        new AgentIdentifierAction(failingAuthConnector(UnsupportedAffinityGroup()), mockAppConfig, defaultBodyParser),
+        preferences,
+        new RegexZReferenceValidator
+      )
+
+      val result = identify.forPortal.invokeBlock(
+        sessionRequest,
+        request => {
+          request.zReference shouldBe testZref
+          request.isAgent    shouldBe false
+          Future.successful(Ok)
+        }
+      )
+
+      status(result) shouldBe OK
+      verifyNoInteractions(preferences)
+    }
+  }
+
   "AuthenticatedIdentifierAction" should {
+
+    "send an agent with a saved client to Manage ISAs when they access organisation maintenance" in {
+      val preferences = mock[AgentPreferencesConnector]
+      when(preferences.get()(any())).thenReturn(Future.successful(Some(testZref)))
+
+      val result = agentAction(preferences).invokeBlock(sessionRequest, _ => fail("The maintenance action was invoked"))
+
+      redirectLocation(result) shouldBe Some(ManageIsasController.onPageLoad().url)
+    }
 
     for {
       (affinityDescription, affinity)    <- Seq(

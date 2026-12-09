@@ -51,12 +51,21 @@ class AppConfig @Inject() (config: Configuration, servicesConfig: ServicesConfig
   lazy val monthlyReportSubmissionUrl: String =
     s"${servicesConfig.baseUrl(serviceName = "disa-returns-frontend")}/submit-manage-isas-return/monthly-report-submission"
 
+  lazy val agentServicesAccountUrl: String = {
+    val serviceName = "agent-services-account-frontend"
+    val path        = "/agent-services-account/home"
+    if (servicesConfig.getConfBool(s"$serviceName.use-relative-url", false)) path
+    else s"${servicesConfig.baseUrl(serviceName)}$path"
+  }
+
   val timeout: Int   = config.get[Int]("timeout-dialog.timeout")
   val countdown: Int = config.get[Int]("timeout-dialog.countdown")
 
-  val manageIsaEnrolmentKey: String  = config.get[String]("enrolments.manageIsa")
-  val zrefIdentifierKey: String      = config.get[String]("enrolments.zrefIdentifierKey")
-  val p2pLoansInformationUrl: String = config.get[String]("urls.external.p2pLoansInformation")
+  val manageIsaEnrolmentKey: String    = config.get[String]("enrolments.manageIsa")
+  val zrefIdentifierKey: String        = config.get[String]("enrolments.zrefIdentifierKey")
+  val agentEnrolmentKey: String        = config.get[String]("enrolments.agent")
+  val registeredIsaManagersUrl: String = config.get[String]("urls.external.registeredIsaManagers")
+  val p2pLoansInformationUrl: String   = config.get[String]("urls.external.p2pLoansInformation")
 
   val cacheTtl: Long = config.get[Long]("cache.ttlInSeconds")
 

@@ -38,7 +38,7 @@ class AuthController @Inject() (
     with I18nSupport
     with Logging {
 
-  def signOut(): Action[AnyContent] = identify.async { implicit request =>
+  def signOut(): Action[AnyContent] = identify.forSession.async { implicit request =>
     userAnswersRepository
       .clear(request.sessionId)
       .recover { case NonFatal(e) =>
