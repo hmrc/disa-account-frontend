@@ -44,7 +44,7 @@ class ManageIsasController @Inject() (
     extends FrontendBaseController
     with I18nSupport {
 
-  def onPageLoad(): Action[AnyContent] = identify.async { implicit request =>
+  def onPageLoad(): Action[AnyContent] = identify.forPortal.async { implicit request =>
     implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
 
     val registrationDetails   = registrationConnector.getRegistrationDetails(request.zReference)
@@ -65,7 +65,8 @@ class ManageIsasController @Inject() (
                 daysRemaining =
                   reportingPeriodService.daysRemaining(windowStatus.resolvedAt, windowStatus.reportingWindowEnd),
                 submitReportUrl = appConfig.monthlyReportSubmissionUrl,
-                isaProductsChangeUnderReview = registration.exists(_.isaProductsChangeUnderReview)
+                isaProductsChangeUnderReview = registration.exists(_.isaProductsChangeUnderReview),
+                agentZReference = Option.when(request.isAgent)(request.zReference)
               )
             )
           )

@@ -21,8 +21,10 @@ import play.api.mvc.BodyParsers
 import play.api.test.FakeRequest
 import play.api.test.Helpers._
 import uk.gov.hmrc.auth.core.*
-import uk.gov.hmrc.disaaccountfrontend.controllers.actions.AuthenticatedIdentifierAction
+import uk.gov.hmrc.disaaccountfrontend.connectors.AgentPreferencesConnector
+import uk.gov.hmrc.disaaccountfrontend.controllers.actions.{AgentIdentifierAction, AuthenticatedIdentifierAction}
 import uk.gov.hmrc.disaaccountfrontend.models.requests.IdentifierRequest
+import uk.gov.hmrc.disaaccountfrontend.validators.RegexZReferenceValidator
 import uk.gov.hmrc.http.SessionKeys
 import utils.BaseUnitSpec
 
@@ -33,7 +35,14 @@ class IdentifierActionSpec extends BaseUnitSpec {
   val defaultBodyParser: BodyParsers.Default = inject[BodyParsers.Default]
 
   def action(authConnector: uk.gov.hmrc.auth.core.AuthConnector): AuthenticatedIdentifierAction =
-    new AuthenticatedIdentifierAction(authConnector, mockAppConfig, defaultBodyParser)
+    new AuthenticatedIdentifierAction(
+      authConnector,
+      mockAppConfig,
+      defaultBodyParser,
+      mock[AgentIdentifierAction],
+      mock[AgentPreferencesConnector],
+      new RegexZReferenceValidator
+    )
 
   def sessionRequest: FakeRequest[play.api.mvc.AnyContentAsEmpty.type] =
     FakeRequest().withSession(SessionKeys.sessionId -> testSessionId)

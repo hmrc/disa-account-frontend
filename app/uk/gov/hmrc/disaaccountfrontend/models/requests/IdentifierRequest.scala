@@ -23,5 +23,6 @@ case class IdentifierRequest[A](
   zReference: String,
   credentialId: String,
   sessionId: String,
-  email: Option[String] = None
+  email: Option[String] = None,
+  isAgent: Boolean = false
 ) extends WrappedRequest[A](request)
