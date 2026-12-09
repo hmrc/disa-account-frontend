@@ -34,12 +34,16 @@ class ReportingWindowConnectorISpec extends BaseIntegrationSpec {
   override def config: Map[String, Any] = super.config + ("internal-auth.token" -> internalAuthToken)
 
   private val connector    = inject[ReportingWindowConnector]
-  private val statusUrl    = s"/disa-returns-submission/reporting-window/status/$testZref"
+  private val statusUrl    = s"/disa-returns-submission/monthly/$testZref/reporting-status"
   private val responseBody = Json.obj(
-    "reportingWindowOpen"  -> true,
-    "reportingWindowStart" -> "2026-07-06T00:00:00Z",
-    "reportingWindowEnd"   -> "2026-07-19T23:59:59Z",
-    "resolvedAt"           -> "2026-07-08T09:00:00Z"
+    "reportingWindowOpen"   -> true,
+    "reportingWindowStart"  -> "2026-07-06T00:00:00Z",
+    "reportingWindowEnd"    -> "2026-07-19T23:59:59Z",
+    "resolvedAt"            -> "2026-07-08T09:00:00Z",
+    "taxYear"               -> "2026-27",
+    "month"                 -> 3,
+    "obligationClosed"      -> false,
+    "monthlyReturnDeclared" -> false
   )
 
   "ReportingWindowConnector.getReportingWindowStatus" should {

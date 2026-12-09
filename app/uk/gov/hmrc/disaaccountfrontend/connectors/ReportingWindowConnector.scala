@@ -33,7 +33,7 @@ class ReportingWindowConnector @Inject() (
     extends Logging {
 
   def getReportingWindowStatus(zref: String)(implicit hc: HeaderCarrier): Future[ReportingWindowStatus] = {
-    val url = s"${appConfig.disaReturnsSubmissionBaseUrl}/disa-returns-submission/reporting-window/status/$zref"
+    val url = s"${appConfig.disaReturnsSubmissionBaseUrl}/disa-returns-submission/monthly/$zref/reporting-status"
     http
       .get(url"$url")
       .setHeader("Authorization" -> appConfig.internalAuthToken)

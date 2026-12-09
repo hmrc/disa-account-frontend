@@ -81,7 +81,7 @@ trait TestEndpoints {
     s"$disaAccountBaseUrl/disa-account/registration/$zReference"
 
   def reportingWindowStatusEndpoint(zReference: String): String =
-    s"$disaReturnsSubmissionBaseUrl/disa-returns-submission/reporting-window/status/$zReference"
+    s"$disaReturnsSubmissionBaseUrl/disa-returns-submission/monthly/$zReference/reporting-status"
 
   val emailVerificationSendCodeEndpoint: String =
     s"$emailVerificationBaseUrl/email-verification/v2/send-code"
