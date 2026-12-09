@@ -19,15 +19,15 @@ package connectors
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.{verify, when}
 import play.api.http.Status.INTERNAL_SERVER_ERROR
-import uk.gov.hmrc.disaaccountfrontend.connectors.ReportingWindowConnector
-import uk.gov.hmrc.disaaccountfrontend.models.reportingwindow.ReportingWindowStatus
+import uk.gov.hmrc.disaaccountfrontend.connectors.ReportingStatusConnector
+import uk.gov.hmrc.disaaccountfrontend.models.reportingstatus.ReportingStatus
 import uk.gov.hmrc.http.{StringContextOps, UpstreamErrorResponse}
 import utils.BaseUnitSpec
 
 import java.time.Instant
 import scala.concurrent.Future
 
-class ReportingWindowConnectorSpec extends BaseUnitSpec {
+class ReportingStatusConnectorSpec extends BaseUnitSpec {
 
   private val testInternalAuthToken = "valid-internal-auth-token-disa-account-frontend"
   private val testWindowStart       = Instant.parse("2026-07-06T00:00:00Z")
@@ -35,41 +35,41 @@ class ReportingWindowConnectorSpec extends BaseUnitSpec {
   private val testResolvedAt        = Instant.parse("2026-07-08T09:00:00Z")
 
   trait TestSetup {
-    val connector: ReportingWindowConnector =
-      new ReportingWindowConnector(mockHttpClient, mockAppConfig)
+    val connector: ReportingStatusConnector =
+      new ReportingStatusConnector(mockHttpClient, mockAppConfig)
 
     when(mockAppConfig.disaReturnsSubmissionBaseUrl).thenReturn(disaReturnsSubmissionBaseUrl)
     when(mockAppConfig.internalAuthToken).thenReturn(testInternalAuthToken)
 
-    when(mockHttpClient.get(url"${reportingWindowStatusEndpoint(testZref)}"))
+    when(mockHttpClient.get(url"${reportingStatusEndpoint(testZref)}"))
       .thenReturn(mockRequestBuilder)
 
     when(mockRequestBuilder.setHeader(any())).thenReturn(mockRequestBuilder)
   }
 
-  "ReportingWindowConnector.getReportingWindowStatus" should {
+  "ReportingStatusConnector.getReportingStatus" should {
 
     "return the status when the window is open" in new TestSetup {
-      val status: ReportingWindowStatus =
-        ReportingWindowStatus(reportingWindowOpen = true, testWindowStart, testWindowEnd, testResolvedAt)
+      val status: ReportingStatus =
+        ReportingStatus(reportingWindowOpen = true, testWindowStart, testWindowEnd, testResolvedAt)
 
-      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingWindowStatus]](any(), any()))
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingStatus]](any(), any()))
         .thenReturn(Future.successful(Right(status)))
 
-      val result: ReportingWindowStatus = connector.getReportingWindowStatus(testZref).futureValue
+      val result: ReportingStatus = connector.getReportingStatus(testZref).futureValue
 
       result shouldBe status
       verify(mockRequestBuilder).setHeader("Authorization" -> testInternalAuthToken)
     }
 
     "return the status when the window is closed" in new TestSetup {
-      val status: ReportingWindowStatus =
-        ReportingWindowStatus(reportingWindowOpen = false, testWindowStart, testWindowEnd, testResolvedAt)
+      val status: ReportingStatus =
+        ReportingStatus(reportingWindowOpen = false, testWindowStart, testWindowEnd, testResolvedAt)
 
-      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingWindowStatus]](any(), any()))
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingStatus]](any(), any()))
         .thenReturn(Future.successful(Right(status)))
 
-      val result: ReportingWindowStatus = connector.getReportingWindowStatus(testZref).futureValue
+      val result: ReportingStatus = connector.getReportingStatus(testZref).futureValue
 
       result shouldBe status
     }
@@ -78,10 +78,10 @@ class ReportingWindowConnectorSpec extends BaseUnitSpec {
       val serverError: UpstreamErrorResponse =
         UpstreamErrorResponse("Boom", INTERNAL_SERVER_ERROR, INTERNAL_SERVER_ERROR, Map.empty)
 
-      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingWindowStatus]](any(), any()))
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingStatus]](any(), any()))
         .thenReturn(Future.successful(Left(serverError)))
 
-      val thrown = connector.getReportingWindowStatus(testZref).failed.futureValue
+      val thrown = connector.getReportingStatus(testZref).failed.futureValue
 
       thrown shouldBe serverError
     }
@@ -89,10 +89,10 @@ class ReportingWindowConnectorSpec extends BaseUnitSpec {
     "propagate the failure when the call fails with an unexpected exception" in new TestSetup {
       val exception = new RuntimeException("Connection timeout")
 
-      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingWindowStatus]](any(), any()))
+      when(mockRequestBuilder.execute[Either[UpstreamErrorResponse, ReportingStatus]](any(), any()))
         .thenReturn(Future.failed(exception))
 
-      val thrown = connector.getReportingWindowStatus(testZref).failed.futureValue
+      val thrown = connector.getReportingStatus(testZref).failed.futureValue
 
       thrown shouldBe exception
     }
