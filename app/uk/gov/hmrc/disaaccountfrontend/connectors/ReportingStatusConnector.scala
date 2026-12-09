@@ -18,7 +18,7 @@ package uk.gov.hmrc.disaaccountfrontend.connectors
 
 import play.api.Logging
 import uk.gov.hmrc.disaaccountfrontend.config.AppConfig
-import uk.gov.hmrc.disaaccountfrontend.models.reportingwindow.ReportingWindowStatus
+import uk.gov.hmrc.disaaccountfrontend.models.reportingstatus.ReportingStatus
 import uk.gov.hmrc.http.HttpReads.Implicits._
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.http.{HeaderCarrier, StringContextOps, UpstreamErrorResponse}
@@ -26,18 +26,18 @@ import uk.gov.hmrc.http.{HeaderCarrier, StringContextOps, UpstreamErrorResponse}
 import javax.inject.Inject
 import scala.concurrent.{ExecutionContext, Future}
 
-class ReportingWindowConnector @Inject() (
+class ReportingStatusConnector @Inject() (
   http: HttpClientV2,
   appConfig: AppConfig
 )(implicit ec: ExecutionContext)
     extends Logging {
 
-  def getReportingWindowStatus(zref: String)(implicit hc: HeaderCarrier): Future[ReportingWindowStatus] = {
+  def getReportingStatus(zref: String)(implicit hc: HeaderCarrier): Future[ReportingStatus] = {
     val url = s"${appConfig.disaReturnsSubmissionBaseUrl}/disa-returns-submission/monthly/$zref/reporting-status"
     http
       .get(url"$url")
       .setHeader("Authorization" -> appConfig.internalAuthToken)
-      .execute[Either[UpstreamErrorResponse, ReportingWindowStatus]]
+      .execute[Either[UpstreamErrorResponse, ReportingStatus]]
       .flatMap {
         case Right(status) => Future.successful(status)
         case Left(error)   => Future.failed(error)

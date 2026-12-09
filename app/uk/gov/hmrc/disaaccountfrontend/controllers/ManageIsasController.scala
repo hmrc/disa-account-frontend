@@ -19,7 +19,7 @@ package uk.gov.hmrc.disaaccountfrontend.controllers
 import play.api.i18n.{I18nSupport, MessagesApi}
 import play.api.mvc.{Action, AnyContent, MessagesControllerComponents}
 import uk.gov.hmrc.disaaccountfrontend.config.{AppConfig, ErrorHandler}
-import uk.gov.hmrc.disaaccountfrontend.connectors.{RegistrationConnector, ReportingWindowConnector}
+import uk.gov.hmrc.disaaccountfrontend.connectors.{RegistrationConnector, ReportingStatusConnector}
 import uk.gov.hmrc.disaaccountfrontend.controllers.actions.IdentifierAction
 import uk.gov.hmrc.disaaccountfrontend.services.ReportingPeriodService
 import uk.gov.hmrc.disaaccountfrontend.views.html.ManageIsasView
@@ -34,7 +34,7 @@ class ManageIsasController @Inject() (
   override val messagesApi: MessagesApi,
   identify: IdentifierAction,
   registrationConnector: RegistrationConnector,
-  reportingWindowConnector: ReportingWindowConnector,
+  reportingStatusConnector: ReportingStatusConnector,
   reportingPeriodService: ReportingPeriodService,
   appConfig: AppConfig,
   errorHandler: ErrorHandler,
@@ -47,10 +47,10 @@ class ManageIsasController @Inject() (
   def onPageLoad(): Action[AnyContent] = identify.async { implicit request =>
     implicit val hc: HeaderCarrier = HeaderCarrierConverter.fromRequestAndSession(request, request.session)
 
-    val registrationDetails   = registrationConnector.getRegistrationDetails(request.zReference)
-    val reportingWindowStatus = reportingWindowConnector.getReportingWindowStatus(request.zReference)
+    val registrationDetails = registrationConnector.getRegistrationDetails(request.zReference)
+    val reportingStatus     = reportingStatusConnector.getReportingStatus(request.zReference)
 
-    registrationDetails.zip(reportingWindowStatus).flatMap { case (registration, windowStatus) =>
+    registrationDetails.zip(reportingStatus).flatMap { case (registration, currentStatus) =>
       registration.flatMap(_.companyName) match {
         case None              => errorHandler.internalServerError
         case Some(companyName) =>
@@ -58,12 +58,12 @@ class ManageIsasController @Inject() (
             Ok(
               view(
                 companyName = companyName,
-                reportingWindowOpen = windowStatus.reportingWindowOpen,
-                reportingWindowMonth = reportingPeriodService.reportingWindowMonth(windowStatus.reportingWindowEnd),
-                reportingPeriodMonth = reportingPeriodService.reportingPeriodMonth(windowStatus.reportingWindowEnd),
-                closingDateFormatted = reportingPeriodService.closingDateFormatted(windowStatus.reportingWindowEnd),
+                reportingWindowOpen = currentStatus.reportingWindowOpen,
+                reportingWindowMonth = reportingPeriodService.reportingWindowMonth(currentStatus.reportingWindowEnd),
+                reportingPeriodMonth = reportingPeriodService.reportingPeriodMonth(currentStatus.reportingWindowEnd),
+                closingDateFormatted = reportingPeriodService.closingDateFormatted(currentStatus.reportingWindowEnd),
                 daysRemaining =
-                  reportingPeriodService.daysRemaining(windowStatus.resolvedAt, windowStatus.reportingWindowEnd),
+                  reportingPeriodService.daysRemaining(currentStatus.resolvedAt, currentStatus.reportingWindowEnd),
                 submitReportUrl = appConfig.monthlyReportSubmissionUrl,
                 isaProductsChangeUnderReview = registration.exists(_.isaProductsChangeUnderReview)
               )
