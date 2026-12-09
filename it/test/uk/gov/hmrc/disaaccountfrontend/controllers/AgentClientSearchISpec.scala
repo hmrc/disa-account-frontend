@@ -34,13 +34,12 @@ import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 import uk.gov.hmrc.play.bootstrap.frontend.filters.crypto.SessionCookieCrypto
 
 import java.time.Instant
-import java.util.Locale
 import scala.concurrent.Future
 import scala.jdk.CollectionConverters.*
 
 class AgentClientSearchISpec extends BaseIntegrationSpec {
 
-  import AgentClientSearchTestData.*
+  import JourneyFixtures.*
 
   override def config: Map[String, Any] = super.config ++ Map(
     "microservice.services.disa-returns-submission.host" -> WiremockHelper.wiremockHost,
@@ -160,12 +159,12 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubIdentity()
       stubPreferences(None)
 
-      redirectLocation(get(portal))      shouldBe Some(search)
-      redirectLocation(get(maintenance)) shouldBe Some(search)
-      val result = get(search)
+      redirectLocation(get(portal))      shouldBe Some(clientSearchEndpoint)
+      redirectLocation(get(maintenance)) shouldBe Some(clientSearchEndpoint)
+      val result = get(clientSearchEndpoint)
       status(result)         shouldBe OK
       referenceInput(result) shouldBe ""
-      val form    = Jsoup.parse(contentAsString(result)).selectFirst(s"form[action='$search']")
+      val form    = Jsoup.parse(contentAsString(result)).selectFirst(s"form[action='$clientSearchEndpoint']")
       val heading = form.selectFirst("header:has(h1)")
       val help    = heading.nextElementSibling().selectFirst("a")
       help.text()                                                      shouldBe findReferenceText
@@ -177,7 +176,7 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
     "validate the reference inline before calling the account backend" in {
       stubIdentity()
       invalidReferences.foreach { case (reference, error) =>
-        val result = submit(search, reference)
+        val result = submit(clientSearchEndpoint, reference)
         status(result)                            shouldBe BAD_REQUEST
         Jsoup.parse(contentAsString(result)).text() should include(error)
       }
@@ -187,45 +186,45 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
     "confirm a matched client and use the saved preference on the portal and on return to search" in {
       stubIdentity()
       stubPreferences(Some(firstReference))
-      stubRegistration(secondReference, secondCompanyName)
-      stubMatch(secondReference, secondCompanyName)
-      stubSave(secondReference, NO_CONTENT)
+      stubRegistration(canonicalClientZReference, secondCompanyName)
+      stubMatch(canonicalClientZReference, secondCompanyName)
+      stubSave(canonicalClientZReference, NO_CONTENT)
 
-      val searchResult = submit(search, s" ${secondReference.toLowerCase(Locale.ROOT)} ")
-      redirectLocation(searchResult)                                      shouldBe Some(confirm)
-      await(repository.get(sessionId)).flatMap(_.pendingClientZReference) shouldBe Some(secondReference)
+      val searchResult = submit(clientSearchEndpoint, unnormalisedClientZReference)
+      redirectLocation(searchResult)                                      shouldBe Some(confirmClientEndpoint)
+      await(repository.get(sessionId)).flatMap(_.pendingClientZReference) shouldBe Some(canonicalClientZReference)
       val searchCookie = sessionCookieData(searchResult)
       searchCookie.keys.exists(_.startsWith("agent")) shouldBe false
-      searchCookie.values                               should not contain secondReference
-      referenceInput(get(search))                     shouldBe secondReference
-      val confirmationPage = Jsoup.parse(contentAsString(get(confirm)))
+      searchCookie.values                               should not contain canonicalClientZReference
+      referenceInput(get(clientSearchEndpoint))       shouldBe canonicalClientZReference
+      val confirmationPage = Jsoup.parse(contentAsString(get(confirmClientEndpoint)))
       confirmationPage.select(".govuk-summary-list__value").eachText().asScala.toSeq shouldBe
-        Seq(secondCompanyName, secondReference)
+        Seq(secondCompanyName, canonicalClientZReference)
 
-      val staleConfirmation = submit(confirm, firstReference)
-      redirectLocation(staleConfirmation) shouldBe Some(search)
+      val staleConfirmation = submit(confirmClientEndpoint, firstReference)
+      redirectLocation(staleConfirmation) shouldBe Some(clientSearchEndpoint)
       wireMockServer.verify(0, WM.putRequestedFor(WM.urlEqualTo(preferences)))
 
-      val confirmationResult = submit(confirm, secondReference)
+      val confirmationResult = submit(confirmClientEndpoint, canonicalClientZReference)
       redirectLocation(confirmationResult)                                     shouldBe Some(portal)
       await(repository.get(sessionId)).map(_.pendingClientZReference)          shouldBe Some(None)
       sessionCookieData(confirmationResult).keys.exists(_.startsWith("agent")) shouldBe false
-      stubPreferences(Some(secondReference))
+      stubPreferences(Some(canonicalClientZReference))
       WiremockHelper.stubGet(
-        s"/disa-returns-submission/reporting-window/status/$secondReference",
+        s"/disa-returns-submission/reporting-window/status/$canonicalClientZReference",
         OK,
         reportingWindowStatus
       )
 
-      referenceInput(get(search)) shouldBe secondReference
+      referenceInput(get(clientSearchEndpoint)) shouldBe canonicalClientZReference
       val portalResult = get(portal)
       val portalPage   = Jsoup.parse(contentAsString(portalResult))
       status(portalResult)            shouldBe OK
       portalPage.select("h1").text()  shouldBe s"Manage $secondCompanyName ISAs"
-      portalPage.text()                 should include(s"Z-reference number: $secondReference")
+      portalPage.text()                 should include(s"Z-reference number: $canonicalClientZReference")
       portalPage.select("a").eachText() should contain(changeClientText)
       portalPage.select("a").eachText() should not contain maintenanceLinkText
-      wireMockServer.verify(2, WM.getRequestedFor(WM.urlEqualTo(clientLookup(secondReference))))
+      wireMockServer.verify(2, WM.getRequestedFor(WM.urlEqualTo(clientLookup(canonicalClientZReference))))
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching("/etmp/registration/.*")))
     }
 
@@ -251,15 +250,15 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubDenied(deniedReference, deniedCompanyName)
 
       stubMatch(firstReference, firstCompanyName)
-      redirectLocation(submit(search, firstReference)) shouldBe Some(confirm)
-      val result = submit(search, deniedReference)
+      redirectLocation(submit(clientSearchEndpoint, firstReference)) shouldBe Some(confirmClientEndpoint)
+      val result = submit(clientSearchEndpoint, deniedReference)
       val page   = Jsoup.parse(contentAsString(result))
       status(result)                                                          shouldBe OK
       page.select("h1").text()                                                shouldBe notAuthorisedHeading
       page.text()                                                               should include(s"$notAuthorisedHeading by $deniedCompanyName")
       page.select(s"a[href='$agentServicesAccount']").first().parent().text() shouldBe
         returnToAccountText
-      page.select(s"a[href='$search']").isEmpty                               shouldBe false
+      page.select(s"a[href='$clientSearchEndpoint']").isEmpty                 shouldBe false
       await(repository.getPendingClientZReference(sessionId))                 shouldBe None
       wireMockServer.verify(1, WM.getRequestedFor(WM.urlEqualTo(clientLookup(deniedReference))))
       wireMockServer.verify(0, WM.putRequestedFor(WM.urlEqualTo(preferences)))
@@ -270,8 +269,8 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubSearch(notEnrolledReference, Json.obj("outcome" -> "notEnrolled"))
 
       stubMatch(firstReference, firstCompanyName)
-      redirectLocation(submit(search, firstReference)) shouldBe Some(confirm)
-      val result = submit(search, notEnrolledReference)
+      redirectLocation(submit(clientSearchEndpoint, firstReference)) shouldBe Some(confirmClientEndpoint)
+      val result = submit(clientSearchEndpoint, notEnrolledReference)
       status(result) shouldBe OK
       val page = Jsoup.parse(contentAsString(result))
       page.select("h1").text()                                shouldBe notEnrolledHeading
@@ -283,8 +282,8 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
     "return a signed-in non-agent to the organisation portal" in {
       stubIdentity(isAgent = false)
 
-      redirectLocation(get(search))                    shouldBe Some(portal)
-      redirectLocation(submit(search, firstReference)) shouldBe Some(portal)
+      redirectLocation(get(clientSearchEndpoint))                    shouldBe Some(portal)
+      redirectLocation(submit(clientSearchEndpoint, firstReference)) shouldBe Some(portal)
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching(s"$clients/.*")))
     }
 
@@ -299,7 +298,7 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubIdentity()
       WiremockHelper.stubGet(clientLookup(firstReference), UNAUTHORIZED, "")
 
-      redirectLocation(submit(search, firstReference)).get should include(signIn)
+      redirectLocation(submit(clientSearchEndpoint, firstReference)).get should include(signIn)
     }
 
     "redirect to sign in if the session expires while retrieving the saved client" in {
@@ -307,7 +306,7 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       WiremockHelper.stubGet(preferences, UNAUTHORIZED, "")
 
       val signInUrl = app.injector.instanceOf[AppConfig].signInUrl
-      Seq(search, portal, maintenance).foreach { path =>
+      Seq(clientSearchEndpoint, portal, maintenance).foreach { path =>
         redirectLocation(get(path)) shouldBe Some(signInUrl)
       }
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching(s"$registration/.*")))
@@ -318,29 +317,29 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubMatch(firstReference, firstCompanyName)
       stubSave(firstReference, UNAUTHORIZED)
 
-      val searchResult = submit(search, firstReference)
-      redirectLocation(searchResult) shouldBe Some(confirm)
+      val searchResult = submit(clientSearchEndpoint, firstReference)
+      redirectLocation(searchResult) shouldBe Some(confirmClientEndpoint)
 
       val signInUrl = app.injector.instanceOf[AppConfig].signInUrl
-      redirectLocation(submit(confirm, firstReference)) shouldBe Some(signInUrl)
+      redirectLocation(submit(confirmClientEndpoint, firstReference)) shouldBe Some(signInUrl)
       wireMockServer.verify(1, WM.putRequestedFor(WM.urlEqualTo(preferences)))
     }
 
     "redirect direct confirmation requests when there is no pending reference" in {
       stubIdentity()
 
-      redirectLocation(get(confirm))                    shouldBe Some(search)
-      redirectLocation(submit(confirm, firstReference)) shouldBe Some(search)
+      redirectLocation(get(confirmClientEndpoint))                    shouldBe Some(clientSearchEndpoint)
+      redirectLocation(submit(confirmClientEndpoint, firstReference)) shouldBe Some(clientSearchEndpoint)
       wireMockServer.verify(0, WM.putRequestedFor(WM.urlEqualTo(preferences)))
     }
 
     "fall back to the saved client when the Mongo session expires" in {
       stubIdentity()
       stubPreferences(Some(firstReference))
-      stubMatch(secondReference, secondCompanyName)
+      stubMatch(canonicalClientZReference, secondCompanyName)
 
-      redirectLocation(submit(search, secondReference)) shouldBe Some(confirm)
-      referenceInput(get(search))                       shouldBe secondReference
+      redirectLocation(submit(clientSearchEndpoint, canonicalClientZReference)) shouldBe Some(confirmClientEndpoint)
+      referenceInput(get(clientSearchEndpoint))                                 shouldBe canonicalClientZReference
 
       val appConfig = inject[AppConfig]
       await(
@@ -352,9 +351,9 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
           .toFuture()
       )
 
-      referenceInput(get(search))                        shouldBe firstReference
-      redirectLocation(get(confirm))                     shouldBe Some(search)
-      redirectLocation(submit(confirm, secondReference)) shouldBe Some(search)
+      referenceInput(get(clientSearchEndpoint))                                  shouldBe firstReference
+      redirectLocation(get(confirmClientEndpoint))                               shouldBe Some(clientSearchEndpoint)
+      redirectLocation(submit(confirmClientEndpoint, canonicalClientZReference)) shouldBe Some(clientSearchEndpoint)
       wireMockServer.verify(0, WM.putRequestedFor(WM.urlEqualTo(preferences)))
     }
 
@@ -362,10 +361,10 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubIdentity()
       WiremockHelper.stubGet(preferences, FORBIDDEN, revokedDelegation)
 
-      redirectLocation(get(portal))                         shouldBe Some(search)
-      redirectLocation(get(maintenance))                    shouldBe Some(search)
-      redirectLocation(submit(maintenance, firstReference)) shouldBe Some(search)
-      referenceInput(get(search))                           shouldBe ""
+      redirectLocation(get(portal))                         shouldBe Some(clientSearchEndpoint)
+      redirectLocation(get(maintenance))                    shouldBe Some(clientSearchEndpoint)
+      redirectLocation(submit(maintenance, firstReference)) shouldBe Some(clientSearchEndpoint)
+      referenceInput(get(clientSearchEndpoint))             shouldBe ""
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching(s"$registration/.*")))
     }
 
@@ -382,11 +381,11 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubIdentity()
       stubMatch(firstReference, firstCompanyName)
 
-      val searchResult = submit(search, firstReference)
-      redirectLocation(searchResult) shouldBe Some(confirm)
+      val searchResult = submit(clientSearchEndpoint, firstReference)
+      redirectLocation(searchResult) shouldBe Some(confirmClientEndpoint)
       stubDenied(firstReference, firstCompanyName)
 
-      val result = get(confirm)
+      val result = get(confirmClientEndpoint)
       status(result)                                           shouldBe OK
       Jsoup.parse(contentAsString(result)).select("h1").text() shouldBe notAuthorisedHeading
       await(repository.getPendingClientZReference(sessionId))  shouldBe None
@@ -398,10 +397,10 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubMatch(firstReference, firstCompanyName)
       stubSave(firstReference, FORBIDDEN, revokedDelegation)
 
-      val searchResult = submit(search, firstReference)
-      redirectLocation(searchResult) shouldBe Some(confirm)
+      val searchResult = submit(clientSearchEndpoint, firstReference)
+      redirectLocation(searchResult) shouldBe Some(confirmClientEndpoint)
       stubDenied(firstReference, firstCompanyName)
-      val confirmation = submit(confirm, firstReference)
+      val confirmation = submit(confirmClientEndpoint, firstReference)
       status(confirmation)                                    shouldBe OK
       contentAsString(confirmation)                             should include(firstCompanyName)
       await(repository.getPendingClientZReference(sessionId)) shouldBe None
@@ -413,18 +412,16 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       stubMatch(firstReference, firstCompanyName)
       stubSave(firstReference, SERVICE_UNAVAILABLE)
 
-      val searchResult = submit(search, firstReference)
-      redirectLocation(searchResult) shouldBe Some(confirm)
+      val searchResult = submit(clientSearchEndpoint, firstReference)
+      redirectLocation(searchResult) shouldBe Some(confirmClientEndpoint)
 
-      status(submit(confirm, firstReference)) shouldBe INTERNAL_SERVER_ERROR
-      referenceInput(get(search))             shouldBe firstReference
-      contentAsString(get(confirm))             should include(firstCompanyName)
+      status(submit(confirmClientEndpoint, firstReference)) shouldBe INTERNAL_SERVER_ERROR
+      referenceInput(get(clientSearchEndpoint))             shouldBe firstReference
+      contentAsString(get(confirmClientEndpoint))             should include(firstCompanyName)
     }
   }
 
-  private object AgentClientSearchTestData {
-    val search                              = s"$accountFrontendRoutePrefix/agent/client-search"
-    val confirm                             = s"$accountFrontendRoutePrefix/agent/confirm-client"
+  private object JourneyFixtures {
     val portal                              = s"$accountFrontendRoutePrefix/manage-isas"
     val maintenance                         = s"$accountFrontendRoutePrefix/change-information"
     val signIn                              = "/auth-login-stub/gg-sign-in"
@@ -442,26 +439,18 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
     val authSession                         = Session(Map(SessionKeys.authToken -> token, SessionKeys.sessionId -> sessionId))
     val firstReference                      = "Z0101"
     val firstCompanyName                    = "First ISA Manager Ltd"
-    val secondReference                     = "Z010203"
     val secondCompanyName                   = "Second ISA Manager Ltd"
     val deniedReference                     = "Z0103"
     val deniedCompanyName                   = "Unauthorised ISA Manager Ltd"
     val notEnrolledReference                = "Z0404"
     val findReferenceText                   = "Find your client's Z-reference number"
-    val returnToAccountText                 = "Return to your agent services account"
-    val notAuthorisedHeading                = "You have not been authorised"
-    val notEnrolledHeading                  = "The organisation has not enrolled onto Manage ISAs"
     val changeClientText                    = "Change client"
     val maintenanceLinkText                 = "Update information about your organisation"
     val revokedDelegation                   = Json.obj("code" -> "AGENT_CLIENT_RELATIONSHIP_NOT_ESTABLISHED").toString()
-    val invalidReferences                   = Seq(
-      ""         -> "Enter your client's Z-reference number",
-      "Z12X4"    -> "Enter a Z-reference number in the correct format",
-      "Z123"     -> "Enter a Z-reference number in the correct format",
-      "Z12345"   -> "Enter a Z-reference number in the correct format",
-      "Z1234567" -> "Enter a Z-reference number in the correct format"
-    )
-    val reportingWindowStatus               = Json
+    val invalidReferences                   =
+      ("" -> "Enter your client's Z-reference number") +:
+        invalidClientZReferences.map(_ -> "Enter a Z-reference number in the correct format")
+    val reportingWindowStatus = Json
       .obj(
         "reportingWindowOpen"  -> true,
         "reportingWindowStart" -> "2026-07-06T00:00:00Z",

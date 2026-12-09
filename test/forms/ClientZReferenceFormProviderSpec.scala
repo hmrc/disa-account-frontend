@@ -27,12 +27,12 @@ class ClientZReferenceFormProviderSpec extends BaseUnitSpec {
 
   "ClientZReferenceFormProvider" should {
     "bind four- and six-digit references, including leading zeroes" in
-      Seq("Z0123", "Z012345").foreach { reference =>
+      Seq("Z0123", canonicalClientZReference).foreach { reference =>
         form.bind(Map("zReference" -> reference)).value shouldBe Some(reference)
       }
 
     "normalise surrounding whitespace and lowercase Z" in {
-      form.bind(Map("zReference" -> "  z012345  ")).value shouldBe Some("Z012345")
+      form.bind(Map("zReference" -> unnormalisedClientZReference)).value shouldBe Some(canonicalClientZReference)
     }
 
     "report a missing or blank reference" in
@@ -41,7 +41,7 @@ class ClientZReferenceFormProviderSpec extends BaseUnitSpec {
       }
 
     "reject other lengths, letters, non-ASCII digits and embedded spaces" in
-      Seq("Z123", "Z12345", "Z1234567", "X1234", "Z12A4", "Z١٢٣٤", "Z12 34").foreach { reference =>
+      invalidClientZReferences.foreach { reference =>
         form.bind(Map("zReference" -> reference)).errors.map(_.message) shouldBe Seq("agent.search.error.invalid")
       }
   }
