@@ -33,7 +33,7 @@ class ConfirmClientControllerSpec extends AgentControllerSpecSupport {
 
   "ConfirmClientController" should {
 
-    "display the company name and pending reference after rechecking the match" in {
+    "display the company name and pending reference below their labels after rechecking the match" in {
       stubPending(Some(canonicalClientZReference))
       when(clientSearchConnector.search(eqTo(canonicalClientZReference))(any()))
         .thenReturn(Future.successful(AgentClientSearchResult.Matched(testCompanyName)))
@@ -43,8 +43,9 @@ class ConfirmClientControllerSpec extends AgentControllerSpecSupport {
         val result = route(application, FakeRequest(GET, confirmClientEndpoint)).value
         val page   = Jsoup.parse(contentAsString(result))
 
-        status(result)                                   shouldBe OK
-        page.select(".govuk-summary-list__value").text() shouldBe s"$testCompanyName $canonicalClientZReference"
+        status(result)                     shouldBe OK
+        page.select("dl > dt").text()      shouldBe "Client’s organisation name Client’s Z-reference number"
+        page.select("dl > dt + dd").text() shouldBe s"$testCompanyName $canonicalClientZReference"
         verifyNoInteractions(preferencesConnector)
       }
     }
