@@ -198,7 +198,7 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       searchCookie.values                               should not contain canonicalClientZReference
       referenceInput(get(clientSearchEndpoint))       shouldBe canonicalClientZReference
       val confirmationPage = Jsoup.parse(contentAsString(get(confirmClientEndpoint)))
-      confirmationPage.select(".govuk-summary-list__value").eachText().asScala.toSeq shouldBe
+      confirmationPage.select("dl > dt + dd").eachText().asScala.toSeq shouldBe
         Seq(secondCompanyName, canonicalClientZReference)
 
       val staleConfirmation = submit(confirmClientEndpoint, firstReference)

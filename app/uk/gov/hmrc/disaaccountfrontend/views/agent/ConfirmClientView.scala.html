@@ -18,19 +18,18 @@
 @import uk.gov.hmrc.disaaccountfrontend.views.html.Layout
 @import uk.gov.hmrc.hmrcfrontend.views.html.components.HmrcPageHeading
 
-@this(layout: Layout, formHelper: FormWithCSRF, govukButton: GovukButton, hmrcPageHeading: HmrcPageHeading, govukSummaryList: GovukSummaryList)
+@this(layout: Layout, formHelper: FormWithCSRF, govukButton: GovukButton, hmrcPageHeading: HmrcPageHeading)
 
 @(zReference: String, companyName: String)(implicit request: Request[_], messages: Messages)
 
 @layout(pageTitle = Some(titleNoForm(messages("agent.confirm.heading"))), backLinkUrl = Some(ClientSearchController.onPageLoad().url)) {
     @hmrcPageHeading(PageHeading(text = messages("agent.confirm.heading"), headingClasses = Some("govuk-heading-l")))
-    @govukSummaryList(SummaryList(
-        rows = Seq(
-            SummaryListRow(key = Key(Text(messages("agent.confirm.organisationName"))), value = Value(Text(companyName))),
-            SummaryListRow(key = Key(Text(messages("agent.confirm.zReference"))), value = Value(Text(zReference)))
-        ),
-        classes = "govuk-summary-list--no-border"
-    ))
+    <dl class="govuk-!-margin-top-0 govuk-!-margin-bottom-0">
+        <dt class="govuk-heading-s govuk-!-margin-bottom-1">@messages("agent.confirm.organisationName")</dt>
+        <dd class="govuk-body govuk-!-margin-left-0">@companyName</dd>
+        <dt class="govuk-heading-s govuk-!-margin-bottom-1">@messages("agent.confirm.zReference")</dt>
+        <dd class="govuk-body govuk-!-margin-left-0">@zReference</dd>
+    </dl>
     <p class="govuk-body"><a class="govuk-link" href="@ClientSearchController.onPageLoad().url">@messages("agent.changeClient")</a></p>
     @formHelper(action = ConfirmClientController.onSubmit()) {
         <input type="hidden" name="zReference" value="@zReference">
