@@ -61,6 +61,33 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
 
   "ManageIsasController.onPageLoad" should {
 
+    Seq(true, false).foreach { windowOpen =>
+      s"show cessation links for an ISA manager or signatory when reportingWindowOpen is $windowOpen" in {
+        val app = application(windowOpen = windowOpen, registrationDetails = Some(testRegistrationDetails))
+
+        running(app) {
+          val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+          val doc    = Jsoup.parse(contentAsString(result))
+
+          status(result) shouldBe OK
+          val heading           = doc.select("h2:contains(Cessation)").first()
+          val productsParagraph = heading.nextElementSibling()
+          productsParagraph.text()                        shouldBe
+            "You can stop offering specific ISA products in the Manage organisation information section."
+          productsParagraph.select("a").attr("href")      shouldBe changeInformationEndpoint
+          productsParagraph.select("a").hasAttr("target") shouldBe false
+
+          val managerParagraph = productsParagraph.nextElementSibling()
+          managerParagraph.text() shouldBe
+            "To cease acting as an ISA manager you will need to follow the process as set out in the Applications for ISA manager status (opens in new tab) guidance."
+          val guidanceLink = managerParagraph.select("a")
+          guidanceLink.attr("href")         shouldBe "https://www.gov.uk/guidance/apply-to-be-an-isa-manager"
+          guidanceLink.attr("target")       shouldBe "_blank"
+          guidanceLink.attr("rel").split(" ") should contain("noopener")
+        }
+      }
+    }
+
     "show the closed reporting window content, without a notification banner" in {
       val app = application(windowOpen = false, registrationDetails = Some(testRegistrationDetails))
 

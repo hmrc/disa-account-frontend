@@ -14,13 +14,18 @@
  * limitations under the License.
  *@
 
+@import uk.gov.hmrc.disaaccountfrontend.config.AppConfig
 @import uk.gov.hmrc.disaaccountfrontend.controllers.agent.routes.ClientSearchController
 @import uk.gov.hmrc.hmrcfrontend.views.html.components.HmrcPageHeading
+@import uk.gov.hmrc.hmrcfrontend.views.html.helpers.HmrcNewTabLinkHelper
+@import uk.gov.hmrc.hmrcfrontend.views.viewmodels.newtablinkhelper.NewTabLinkHelper
 
 @this(
     layout: Layout,
     govukNotificationBanner: GovukNotificationBanner,
-    hmrcPageHeading: HmrcPageHeading
+    hmrcPageHeading: HmrcPageHeading,
+    hmrcNewTabLinkHelper: HmrcNewTabLinkHelper,
+    config: AppConfig
 )
 
 @(
@@ -95,5 +100,18 @@
                 <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.changeOfCircumstances.link")</a>
             </p>
         }
+
+        <h2 class="govuk-heading-m">@messages("manageIsas.cessation.heading")</h2>
+
+        <p class="govuk-body">
+            @messages("manageIsas.cessation.products.prefix") <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.cessation.products.link")</a> @messages("manageIsas.cessation.products.suffix")
+        </p>
+
+        <p class="govuk-body">
+            @messages("manageIsas.cessation.manager.prefix") @hmrcNewTabLinkHelper(NewTabLinkHelper(
+                text = messages("manageIsas.cessation.manager.link"),
+                href = Some(config.isaManagerApplicationsUrl)
+            )) @messages("manageIsas.cessation.manager.suffix")
+        </p>
     }
 }
