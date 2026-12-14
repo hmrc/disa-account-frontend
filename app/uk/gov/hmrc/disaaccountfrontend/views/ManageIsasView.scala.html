@@ -14,9 +14,13 @@
  * limitations under the License.
  *@
 
+@import uk.gov.hmrc.disaaccountfrontend.controllers.agent.routes.ClientSearchController
+@import uk.gov.hmrc.hmrcfrontend.views.html.components.HmrcPageHeading
+
 @this(
     layout: Layout,
-    govukNotificationBanner: GovukNotificationBanner
+    govukNotificationBanner: GovukNotificationBanner,
+    hmrcPageHeading: HmrcPageHeading
 )
 
 @(
@@ -27,7 +31,8 @@
     closingDateFormatted: String,
     daysRemaining: Int,
     submitReportUrl: String,
-    isaProductsChangeUnderReview: Boolean
+    isaProductsChangeUnderReview: Boolean,
+    agentZReference: Option[String] = None
 )(implicit request: RequestHeader, messages: Messages)
 
 @notificationContent = {
@@ -46,7 +51,14 @@
         @govukNotificationBanner(NotificationBanner(content = HtmlContent(notificationContent)))
     }
 
-    <h1 class="govuk-heading-xl">@heading</h1>
+    @hmrcPageHeading(PageHeading(text = heading, headingClasses = Some("govuk-heading-xl")))
+
+    @agentZReference.map { reference =>
+        <p class="govuk-body">
+            @messages("manageIsas.agent.zReference", reference)<br>
+            <a class="govuk-link" href="@ClientSearchController.onPageLoad().url">@messages("agent.changeClient")</a>
+        </p>
+    }
 
     <p class="govuk-body">
         @if(reportingWindowOpen) {
@@ -70,16 +82,18 @@
         <a class="govuk-link" href="#">@messages("manageIsas.downloadTemplate.link")</a>
     </p>
 
-    <h2 class="govuk-heading-m">@messages("manageIsas.changeOfCircumstances.heading")</h2>
+    @if(agentZReference.isEmpty) {
+        <h2 class="govuk-heading-m">@messages("manageIsas.changeOfCircumstances.heading")</h2>
 
-    @if(isaProductsChangeUnderReview) {
-        <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.warning")</p>
-        <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.p1")</p>
-        <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.p2")</p>
-    } else {
-        <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.p1")</p>
-        <p class="govuk-body">
-            <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.changeOfCircumstances.link")</a>
-        </p>
+        @if(isaProductsChangeUnderReview) {
+            <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.warning")</p>
+            <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.p1")</p>
+            <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.underReview.p2")</p>
+        } else {
+            <p class="govuk-body">@messages("manageIsas.changeOfCircumstances.p1")</p>
+            <p class="govuk-body">
+                <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.changeOfCircumstances.link")</a>
+            </p>
+        }
     }
 }

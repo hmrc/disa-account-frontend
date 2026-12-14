@@ -1,0 +1,38 @@
+@*
+ * Copyright 2026 HM Revenue & Customs
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ *@
+
+@import uk.gov.hmrc.disaaccountfrontend.controllers.agent.routes.{ClientSearchController, ConfirmClientController}
+@import uk.gov.hmrc.disaaccountfrontend.views.html.Layout
+@import uk.gov.hmrc.hmrcfrontend.views.html.components.HmrcPageHeading
+
+@this(layout: Layout, formHelper: FormWithCSRF, govukButton: GovukButton, hmrcPageHeading: HmrcPageHeading)
+
+@(zReference: String, companyName: String)(implicit request: Request[_], messages: Messages)
+
+@layout(pageTitle = Some(titleNoForm(messages("agent.confirm.heading"))), backLinkUrl = Some(ClientSearchController.onPageLoad().url)) {
+    @hmrcPageHeading(PageHeading(text = messages("agent.confirm.heading"), headingClasses = Some("govuk-heading-l")))
+    <dl class="govuk-!-margin-top-0 govuk-!-margin-bottom-0">
+        <dt class="govuk-heading-s govuk-!-margin-bottom-1">@messages("agent.confirm.organisationName")</dt>
+        <dd class="govuk-body govuk-!-margin-left-0">@companyName</dd>
+        <dt class="govuk-heading-s govuk-!-margin-bottom-1">@messages("agent.confirm.zReference")</dt>
+        <dd class="govuk-body govuk-!-margin-left-0">@zReference</dd>
+    </dl>
+    <p class="govuk-body"><a class="govuk-link" href="@ClientSearchController.onPageLoad().url">@messages("agent.changeClient")</a></p>
+    @formHelper(action = ConfirmClientController.onSubmit()) {
+        <input type="hidden" name="zReference" value="@zReference">
+        @govukButton(ButtonViewModel(messages("agent.confirm.continue")))
+    }
+}

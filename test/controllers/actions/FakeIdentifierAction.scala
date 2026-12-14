@@ -17,7 +17,7 @@
 package controllers.actions
 
 import play.api.mvc._
-import uk.gov.hmrc.disaaccountfrontend.controllers.actions.IdentifierAction
+import uk.gov.hmrc.disaaccountfrontend.controllers.actions.{IdentifierAction, SessionRequest}
 import uk.gov.hmrc.disaaccountfrontend.models.requests.IdentifierRequest
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -32,6 +32,16 @@ class FakeIdentifierAction(
 
   override def invokeBlock[A](request: Request[A], block: IdentifierRequest[A] => Future[Result]): Future[Result] =
     block(IdentifierRequest(request, zReference, credentialId, sessionId, email))
+
+  override def forPortal: ActionBuilder[IdentifierRequest, AnyContent] = this
+
+  override val forSession: ActionBuilder[SessionRequest, AnyContent] = new ActionBuilder[SessionRequest, AnyContent] {
+    override def parser: BodyParser[AnyContent]               = FakeIdentifierAction.this.parser
+    override protected def executionContext: ExecutionContext = FakeIdentifierAction.this.executionContext
+
+    override def invokeBlock[A](request: Request[A], block: SessionRequest[A] => Future[Result]): Future[Result] =
+      block(SessionRequest(request, sessionId))
+  }
 
   override def parser: BodyParser[AnyContent] =
     bodyParsers.default

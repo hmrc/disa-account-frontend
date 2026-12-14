@@ -31,11 +31,31 @@ import uk.gov.hmrc.disaaccountfrontend.models.liaisonofficers.{LiaisonOfficer, L
 import uk.gov.hmrc.disaaccountfrontend.models.registration.{BusinessVerification, OrganisationDetails, OrganisationEmail, RegistrationDetails}
 import uk.gov.hmrc.disaaccountfrontend.models.signatories.{Signatories, Signatory}
 
+import java.util.Locale
 import java.util.concurrent.ThreadLocalRandom
 
 trait TestData {
 
   val accountFrontendRoutePrefix: String = "/manage-isas-account"
+
+  val clientSearchEndpoint         = s"$accountFrontendRoutePrefix/agent/client-search"
+  val confirmClientEndpoint        = s"$accountFrontendRoutePrefix/agent/confirm-client"
+  val canonicalClientZReference    = "Z010203"
+  val unnormalisedClientZReference = s" ${canonicalClientZReference.toLowerCase(Locale.ROOT)} "
+  val invalidClientZReference      = "Z12345"
+  val invalidClientZReferences     = Seq(
+    "Z123",
+    invalidClientZReference,
+    "Z1234567",
+    "X1234",
+    "Z12A4",
+    "Z١٢٣٤",
+    "Z12 34"
+  )
+
+  val notAuthorisedHeading = "You have not been authorised"
+  val notEnrolledHeading   = "The organisation has not enrolled onto Manage ISAs"
+  val returnToAccountText  = "Return to your agent services account"
 
   val testZref: String         = f"Z${ThreadLocalRandom.current().nextInt(10000)}%04d"
   val testCredentialId: String = "cred-1234"

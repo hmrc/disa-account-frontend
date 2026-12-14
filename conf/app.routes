@@ -5,6 +5,11 @@ GET        /assets/*file            controllers.Assets.versioned(path = "/public
 
 GET        /manage-isas                        uk.gov.hmrc.disaaccountfrontend.controllers.ManageIsasController.onPageLoad()
 
+GET        /agent/client-search                 uk.gov.hmrc.disaaccountfrontend.controllers.agent.ClientSearchController.onPageLoad()
+POST       /agent/client-search                 uk.gov.hmrc.disaaccountfrontend.controllers.agent.ClientSearchController.onSubmit()
+GET        /agent/confirm-client                uk.gov.hmrc.disaaccountfrontend.controllers.agent.ConfirmClientController.onPageLoad()
+POST       /agent/confirm-client                uk.gov.hmrc.disaaccountfrontend.controllers.agent.ConfirmClientController.onSubmit()
+
 GET        /change-information                 uk.gov.hmrc.disaaccountfrontend.controllers.ChangeInformationController.onPageLoad()
 POST       /change-information                 uk.gov.hmrc.disaaccountfrontend.controllers.ChangeInformationController.onSubmit()
 
