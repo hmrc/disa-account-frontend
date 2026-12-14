@@ -14,24 +14,24 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.disaaccountfrontend.models.reportingwindow
+package uk.gov.hmrc.disaaccountfrontend.models.reportingstatus
 
 import play.api.libs.json.{JsError, JsString, JsSuccess, Json, Reads}
 
 import java.time.Instant
 import scala.util.Try
 
-case class ReportingWindowStatus(
+case class ReportingStatus(
   reportingWindowOpen: Boolean,
   reportingWindowStart: Instant,
   reportingWindowEnd: Instant,
   resolvedAt: Instant
 )
 
-object ReportingWindowStatus {
-  implicit val instantReads: Reads[Instant]        = Reads {
+object ReportingStatus {
+  implicit val instantReads: Reads[Instant]  = Reads {
     case JsString(value) => Try(Instant.parse(value)).fold(_ => JsError("invalid instant"), JsSuccess(_))
     case _               => JsError("instant must be a string")
   }
-  implicit val reads: Reads[ReportingWindowStatus] = Json.reads[ReportingWindowStatus]
+  implicit val reads: Reads[ReportingStatus] = Json.reads[ReportingStatus]
 }

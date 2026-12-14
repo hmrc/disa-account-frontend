@@ -23,7 +23,7 @@ import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.disaaccountfrontend.models.registration.RegistrationDetails
-import uk.gov.hmrc.disaaccountfrontend.models.reportingwindow.ReportingWindowStatus
+import uk.gov.hmrc.disaaccountfrontend.models.reportingstatus.ReportingStatus
 import utils.BaseUnitSpec
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -50,8 +50,8 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
   ) = {
     when(mockRegistrationConnector.getRegistrationDetails(any())(any()))
       .thenReturn(Future.successful(registrationDetails))
-    when(mockReportingWindowConnector.getReportingWindowStatus(any())(any())).thenReturn(
-      Future.successful(ReportingWindowStatus(windowOpen, windowStart, windowEnd, resolvedAt))
+    when(mockReportingStatusConnector.getReportingStatus(any())(any())).thenReturn(
+      Future.successful(ReportingStatus(windowOpen, windowStart, windowEnd, resolvedAt))
     )
 
     applicationBuilder()
