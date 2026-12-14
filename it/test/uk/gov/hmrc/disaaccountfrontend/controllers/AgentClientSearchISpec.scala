@@ -215,6 +215,11 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
         OK,
         reportingWindowStatus
       )
+      WiremockHelper.stubGet(
+        s"/disa-returns-submission/monthly/$canonicalClientZReference/reporting-status",
+        OK,
+        reportingWindowStatus
+      )
 
       referenceInput(get(clientSearchEndpoint)) shouldBe canonicalClientZReference
       val portalResult = get(portal)
@@ -238,6 +243,11 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       )
       WiremockHelper.stubGet(
         s"/disa-returns-submission/reporting-window/status/$firstReference",
+        OK,
+        reportingWindowStatus
+      )
+      WiremockHelper.stubGet(
+        s"/disa-returns-submission/monthly/$firstReference/reporting-status",
         OK,
         reportingWindowStatus
       )
