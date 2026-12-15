@@ -46,7 +46,8 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
     registrationDetails: Option[RegistrationDetails],
     windowStart: Instant = defaultWindowStart,
     windowEnd: Instant = defaultWindowEnd,
-    resolvedAt: Instant = defaultResolvedAt
+    resolvedAt: Instant = defaultResolvedAt,
+    email: Option[String] = None
   ) = {
     when(mockRegistrationConnector.getRegistrationDetails(any())(any()))
       .thenReturn(Future.successful(registrationDetails))
@@ -54,7 +55,7 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
       Future.successful(ReportingStatus(windowOpen, windowStart, windowEnd, resolvedAt))
     )
 
-    applicationBuilder()
+    applicationBuilder(email = email)
       .overrides(bind[Clock].toInstance(fixedClock))
       .build()
   }
@@ -62,8 +63,12 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
   "ManageIsasController.onPageLoad" should {
 
     Seq(true, false).foreach { windowOpen =>
-      s"show cessation links for an ISA manager or signatory when reportingWindowOpen is $windowOpen" in {
-        val app = application(windowOpen = windowOpen, registrationDetails = Some(testRegistrationDetails))
+      s"show cessation links for a recognised signatory when reportingWindowOpen is $windowOpen" in {
+        val app = application(
+          windowOpen = windowOpen,
+          registrationDetails = Some(testRegistrationDetailsWithSignatories),
+          email = Some(s"  ${testSignatoryEmail.toUpperCase}  ")
+        )
 
         running(app) {
           val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
@@ -84,6 +89,55 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
           guidanceLink.attr("href")         shouldBe "https://www.gov.uk/guidance/apply-to-be-an-isa-manager"
           guidanceLink.attr("target")       shouldBe "_blank"
           guidanceLink.attr("rel").split(" ") should contain("noopener")
+        }
+      }
+
+      Seq(None, Some(""), Some("   "), Some("not-a-signatory@example.com")).foreach { email =>
+        s"hide cessation for an unrecognised signatory email $email when reportingWindowOpen is $windowOpen" in {
+          val app = application(
+            windowOpen = windowOpen,
+            registrationDetails = Some(testRegistrationDetailsWithSignatories),
+            email = email
+          )
+
+          running(app) {
+            val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+            val doc    = Jsoup.parse(contentAsString(result))
+
+            status(result)                                                                         shouldBe OK
+            doc.select("h2:contains(Cessation)").isEmpty                                           shouldBe true
+            doc.select("a:contains(Manage organisation information)").isEmpty                      shouldBe true
+            doc.select("a[href='https://www.gov.uk/guidance/apply-to-be-an-isa-manager']").isEmpty shouldBe true
+            doc
+              .select("a:contains(Update information about your organisation)")
+              .attr("href")                                                                        shouldBe changeInformationEndpoint
+          }
+        }
+      }
+    }
+
+    Seq(
+      "missing"                 -> None,
+      "empty"                   -> Some(testSignatories.copy(signatories = Seq.empty)),
+      "without email addresses" -> Some(
+        testSignatories.copy(signatories = testSignatories.signatories.map(_.copy(email = None)))
+      )
+    ).foreach { case (description, signatories) =>
+      s"hide cessation when the registered signatories are $description" in {
+        val app = application(
+          windowOpen = true,
+          registrationDetails = Some(testRegistrationDetails.copy(signatories = signatories)),
+          email = Some(testSignatoryEmail)
+        )
+
+        running(app) {
+          val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+          val doc    = Jsoup.parse(contentAsString(result))
+
+          status(result)                                                                         shouldBe OK
+          doc.select("h2:contains(Cessation)").isEmpty                                           shouldBe true
+          doc.select("a:contains(Manage organisation information)").isEmpty                      shouldBe true
+          doc.select("a[href='https://www.gov.uk/guidance/apply-to-be-an-isa-manager']").isEmpty shouldBe true
         }
       }
     }

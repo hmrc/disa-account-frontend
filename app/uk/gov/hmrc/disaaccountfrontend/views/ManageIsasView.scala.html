@@ -37,6 +37,7 @@
     daysRemaining: Int,
     submitReportUrl: String,
     isaProductsChangeUnderReview: Boolean,
+    isSignatory: Boolean,
     agentZReference: Option[String] = None
 )(implicit request: RequestHeader, messages: Messages)
 
@@ -101,17 +102,19 @@
             </p>
         }
 
-        <h2 class="govuk-heading-m">@messages("manageIsas.cessation.heading")</h2>
+        @if(isSignatory) {
+            <h2 class="govuk-heading-m">@messages("manageIsas.cessation.heading")</h2>
 
-        <p class="govuk-body">
-            @messages("manageIsas.cessation.products.prefix") <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.cessation.products.link")</a> @messages("manageIsas.cessation.products.suffix")
-        </p>
+            <p class="govuk-body">
+                @messages("manageIsas.cessation.products.prefix") <a class="govuk-link" href="@ChangeInformationController.onPageLoad().url">@messages("manageIsas.cessation.products.link")</a> @messages("manageIsas.cessation.products.suffix")
+            </p>
 
-        <p class="govuk-body">
-            @messages("manageIsas.cessation.manager.prefix") @hmrcNewTabLinkHelper(NewTabLinkHelper(
-                text = messages("manageIsas.cessation.manager.link"),
-                href = Some(config.isaManagerApplicationsUrl)
-            )) @messages("manageIsas.cessation.manager.suffix")
-        </p>
+            <p class="govuk-body">
+                @messages("manageIsas.cessation.manager.prefix") @hmrcNewTabLinkHelper(NewTabLinkHelper(
+                    text = messages("manageIsas.cessation.manager.link"),
+                    href = Some(config.isaManagerApplicationsUrl)
+                )) @messages("manageIsas.cessation.manager.suffix")
+            </p>
+        }
     }
 }

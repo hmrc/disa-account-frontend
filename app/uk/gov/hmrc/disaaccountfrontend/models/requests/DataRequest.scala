@@ -31,11 +31,7 @@ case class DataRequest[A](
 ) extends WrappedRequest[A](request) {
 
   def isSignatory: Boolean =
-    loggedInEmail.map(_.trim).filter(_.nonEmpty).exists { authenticatedEmail =>
-      originalAnswers.signatories.exists(
-        _.signatories.exists(_.email.exists(_.trim.equalsIgnoreCase(authenticatedEmail)))
-      )
-    }
+    originalAnswers.signatories.exists(_.containsEmail(loggedInEmail))
 
   def isaProductsUpdated: Boolean =
     originalAnswers.isaProducts.getOrElse(Seq.empty).toSet != effectiveAnswers.isaProducts.getOrElse(Seq.empty).toSet
