@@ -61,11 +61,12 @@ class AppConfig @Inject() (config: Configuration, servicesConfig: ServicesConfig
   val timeout: Int   = config.get[Int]("timeout-dialog.timeout")
   val countdown: Int = config.get[Int]("timeout-dialog.countdown")
 
-  val manageIsaEnrolmentKey: String    = config.get[String]("enrolments.manageIsa")
-  val zrefIdentifierKey: String        = config.get[String]("enrolments.zrefIdentifierKey")
-  val agentEnrolmentKey: String        = config.get[String]("enrolments.agent")
-  val registeredIsaManagersUrl: String = config.get[String]("urls.external.registeredIsaManagers")
-  val p2pLoansInformationUrl: String   = config.get[String]("urls.external.p2pLoansInformation")
+  val manageIsaEnrolmentKey: String     = config.get[String]("enrolments.manageIsa")
+  val zrefIdentifierKey: String         = config.get[String]("enrolments.zrefIdentifierKey")
+  val agentEnrolmentKey: String         = config.get[String]("enrolments.agent")
+  val registeredIsaManagersUrl: String  = config.get[String]("urls.external.registeredIsaManagers")
+  val p2pLoansInformationUrl: String    = config.get[String]("urls.external.p2pLoansInformation")
+  val isaManagerApplicationsUrl: String = config.get[String]("urls.external.isaManagerApplications")
 
   val cacheTtl: Long = config.get[Long]("cache.ttlInSeconds")
 

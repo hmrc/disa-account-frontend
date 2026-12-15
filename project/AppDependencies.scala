@@ -1,4 +1,3 @@
-import sbt.Keys.libraryDependencies
 import sbt.*
 
 object AppDependencies {
@@ -8,7 +7,7 @@ object AppDependencies {
 
   val compile: Seq[ModuleID] = Seq(
     "uk.gov.hmrc"       %% "bootstrap-frontend-play-30" % bootstrapVersion,
-    "uk.gov.hmrc"       %% "play-frontend-hmrc-play-30" % "13.18.0",
+    "uk.gov.hmrc"       %% "play-frontend-hmrc-play-30" % "13.19.0",
     "uk.gov.hmrc.mongo" %% "hmrc-mongo-play-30"         % hmrcMongoVersion
   )
 

@@ -21,6 +21,11 @@ import play.api.libs.json.{Json, OFormat}
 
 case class Signatories(signatories: Seq[Signatory] = Seq.empty[Signatory]) {
 
+  def containsEmail(email: Option[String]): Boolean =
+    email.map(_.trim).filter(_.nonEmpty).exists { authenticatedEmail =>
+      signatories.exists(_.email.exists(_.trim.equalsIgnoreCase(authenticatedEmail)))
+    }
+
   def upsertName(id: String, fullName: String, mode: Mode): Signatories =
     if (signatories.exists(_.id == id)) {
       copy(

@@ -224,11 +224,14 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       referenceInput(get(clientSearchEndpoint)) shouldBe canonicalClientZReference
       val portalResult = get(portal)
       val portalPage   = Jsoup.parse(contentAsString(portalResult))
-      status(portalResult)            shouldBe OK
-      portalPage.select("h1").text()  shouldBe s"Manage $secondCompanyName ISAs"
-      portalPage.text()                 should include(s"Z-reference number: $canonicalClientZReference")
-      portalPage.select("a").eachText() should contain(changeClientText)
-      portalPage.select("a").eachText() should not contain maintenanceLinkText
+      status(portalResult)                                                                          shouldBe OK
+      portalPage.select("h1").text()                                                                shouldBe s"Manage $secondCompanyName ISAs"
+      portalPage.text()                                                                               should include(s"Z-reference number: $canonicalClientZReference")
+      portalPage.select("a").eachText()                                                               should contain(changeClientText)
+      portalPage.select("a").eachText()                                                               should not contain maintenanceLinkText
+      portalPage.select("h2:contains(Cessation)").isEmpty                                           shouldBe true
+      portalPage.select("a:contains(Manage organisation information)").isEmpty                      shouldBe true
+      portalPage.select("a[href='https://www.gov.uk/guidance/apply-to-be-an-isa-manager']").isEmpty shouldBe true
       wireMockServer.verify(2, WM.getRequestedFor(WM.urlEqualTo(clientLookup(canonicalClientZReference))))
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching("/etmp/registration/.*")))
     }
@@ -378,13 +381,25 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching(s"$registration/.*")))
     }
 
-    "return agents with current delegation from organisation maintenance to the portal" in {
+    "prevent agents with current delegation from accessing or submitting product cessation through account maintenance" in {
       stubIdentity()
       stubPreferences(Some(firstReference))
 
-      redirectLocation(get(maintenance))                    shouldBe Some(portal)
-      redirectLocation(submit(maintenance, firstReference)) shouldBe Some(portal)
+      Seq(
+        maintenance,
+        s"$accountFrontendRoutePrefix/change-products",
+        s"$accountFrontendRoutePrefix/declaration-for-changes"
+      ).foreach { path =>
+        val pageResult = get(path)
+        status(pageResult)           shouldBe SEE_OTHER
+        redirectLocation(pageResult) shouldBe Some(portal)
+        val submitResult = submit(path, firstReference)
+        status(submitResult)           shouldBe SEE_OTHER
+        redirectLocation(submitResult) shouldBe Some(portal)
+      }
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching(s"$registration/.*")))
+      wireMockServer.verify(0, WM.putRequestedFor(WM.urlPathMatching(s"$registration/.*")))
+      await(repository.get(sessionId)) shouldBe None
     }
 
     "recheck the current delegation before displaying a pending confirmation" in {

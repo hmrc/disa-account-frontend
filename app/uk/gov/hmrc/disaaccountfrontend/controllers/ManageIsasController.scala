@@ -66,6 +66,8 @@ class ManageIsasController @Inject() (
                   reportingPeriodService.daysRemaining(currentStatus.resolvedAt, currentStatus.reportingWindowEnd),
                 submitReportUrl = appConfig.monthlyReportSubmissionUrl,
                 isaProductsChangeUnderReview = registration.exists(_.isaProductsChangeUnderReview),
+                isSignatory =
+                  !request.isAgent && registration.flatMap(_.signatories).exists(_.containsEmail(request.email)),
                 agentZReference = Option.when(request.isAgent)(request.zReference)
               )
             )
