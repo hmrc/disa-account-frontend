@@ -16,6 +16,7 @@
 
 @import uk.gov.hmrc.disaaccountfrontend.config.AppConfig
 @import uk.gov.hmrc.disaaccountfrontend.controllers.agent.routes.ClientSearchController
+@import uk.gov.hmrc.disaaccountfrontend.models.ReconciliationReportViewModel
 @import uk.gov.hmrc.hmrcfrontend.views.html.components.HmrcPageHeading
 @import uk.gov.hmrc.hmrcfrontend.views.html.helpers.HmrcNewTabLinkHelper
 @import uk.gov.hmrc.hmrcfrontend.views.viewmodels.newtablinkhelper.NewTabLinkHelper
@@ -38,7 +39,8 @@
     submitReportUrl: String,
     isaProductsChangeUnderReview: Boolean,
     isSignatory: Boolean,
-    agentZReference: Option[String] = None
+    agentZReference: Option[String] = None,
+    reconciliationReport: Option[ReconciliationReportViewModel] = None
 )(implicit request: RequestHeader, messages: Messages)
 
 @notificationContent = {
@@ -60,33 +62,50 @@
     @hmrcPageHeading(PageHeading(text = heading, headingClasses = Some("govuk-heading-xl")))
 
     @agentZReference.map { reference =>
-        <p class="govuk-body">
-            @messages("manageIsas.agent.zReference", reference)<br>
-            <a class="govuk-link" href="@ClientSearchController.onPageLoad().url">@messages("agent.changeClient")</a>
-        </p>
+        <ul class="govuk-list">
+            <li>@messages("manageIsas.agent.zReference", reference)</li>
+            <li><a class="govuk-link" href="@ClientSearchController.onPageLoad().url">@messages("agent.changeClient")</a></li>
+        </ul>
     }
 
-    <p class="govuk-body">
-        @if(reportingWindowOpen) {
-            @messages("manageIsas.windowOpen.guidance")
-        } else {
-            @messages("manageIsas.windowClosed.guidance")
+    @reconciliationReport.map { report =>
+        @defining(report.monthName) { month =>
+        <h2 class="govuk-heading-m">@messages("manageIsas.reconciliationReport.heading", month)</h2>
+        <p class="govuk-body">@messages("manageIsas.reconciliationReport.issues", month)</p>
+        <p class="govuk-body">
+            @if(report.daysRemaining == 1) {
+                @messages("manageIsas.reconciliationReport.daysRemaining.one") <a class="govuk-link" href="#">@messages("manageIsas.reconciliationReport.downloadLink")</a>.
+            } else {
+                @messages("manageIsas.reconciliationReport.daysRemaining.other", report.daysRemaining) <a class="govuk-link" href="#">@messages("manageIsas.reconciliationReport.downloadLink")</a>.
+            }
+        </p>
         }
-    </p>
+    }
 
-    <h2 class="govuk-heading-m">@messages("manageIsas.submitReport.heading")</h2>
+    <h2 class="govuk-heading-m govuk-!-margin-bottom-2">@messages("manageIsas.submitReport.heading")</h2>
 
     <p class="govuk-body">
         @if(reportingWindowOpen) {
-            @messages("manageIsas.submitReport.windowOpen.prefix", reportingWindowMonth) <a class="govuk-link" href="@submitReportUrl">@messages("manageIsas.submitReport.link.windowOpen", reportingPeriodMonth)</a>.
+            @messages("manageIsas.submitReport.windowOpen.prefix", reportingWindowMonth)
         } else {
             @messages("manageIsas.submitReport.windowClosed", reportingWindowMonth)
         }
     </p>
 
-    <p class="govuk-body">
-        <a class="govuk-link" href="#">@messages("manageIsas.downloadTemplate.link")</a>
-    </p>
+    @if(reportingWindowOpen) {
+        <ul class="govuk-list govuk-list--bullet">
+            <li>
+                <a class="govuk-link" href="@submitReportUrl">@messages("manageIsas.submitReport.link.windowOpen")</a>
+            </li>
+            <li>
+                <a class="govuk-link" href="#">@messages("manageIsas.downloadTemplate.link")</a>
+            </li>
+        </ul>
+    } else {
+        <p class="govuk-body">
+            <a class="govuk-link" href="#">@messages("manageIsas.downloadTemplate.link.windowClosed")</a>
+        </p>
+    }
 
     @if(agentZReference.isEmpty) {
         <h2 class="govuk-heading-m">@messages("manageIsas.changeOfCircumstances.heading")</h2>

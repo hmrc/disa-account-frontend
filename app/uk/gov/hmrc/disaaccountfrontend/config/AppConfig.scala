@@ -34,6 +34,8 @@ class AppConfig @Inject() (config: Configuration, servicesConfig: ServicesConfig
 
   lazy val disaReturnsSubmissionBaseUrl: String = servicesConfig.baseUrl(serviceName = "disa-returns-submission")
 
+  lazy val disaReportingBaseUrl: String = servicesConfig.baseUrl(serviceName = "disa-reporting")
+
   lazy val internalAuthService: String = servicesConfig.baseUrl(serviceName = "internal-auth")
 
   val internalAuthToken: String = config.get[String]("internal-auth.token")
