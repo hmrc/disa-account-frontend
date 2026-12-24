@@ -40,9 +40,9 @@ class ReportingConnector @Inject() (
       .get(url"$url")
       .execute[Either[UpstreamErrorResponse, MonthlyReconciliationReportCallback]]
       .flatMap {
-        case Right(callback)                                 => Future.successful(Some(callback))
-        case Left(error) if error.statusCode == NOT_FOUND   => Future.successful(None)
-        case Left(error)                                     => Future.failed(error)
+        case Right(callback)                              => Future.successful(Some(callback))
+        case Left(error) if error.statusCode == NOT_FOUND => Future.successful(None)
+        case Left(error)                                  => Future.failed(error)
       }
   }
 }
