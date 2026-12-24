@@ -17,16 +17,16 @@
 package controllers
 
 import org.jsoup.Jsoup
-import org.mockito.ArgumentMatchers.any
-import org.mockito.Mockito.when
+import org.mockito.ArgumentMatchers.{any, eq as eqTo}
+import org.mockito.Mockito.*
 import play.api.inject.bind
 import play.api.test.FakeRequest
 import play.api.test.Helpers.*
 import uk.gov.hmrc.disaaccountfrontend.models.registration.RegistrationDetails
-import uk.gov.hmrc.disaaccountfrontend.models.reportingstatus.ReportingStatus
+import uk.gov.hmrc.disaaccountfrontend.models.reportingstatus.*
 import utils.BaseUnitSpec
 
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.*
 import scala.concurrent.Future
 
 class ManageIsasControllerSpec extends BaseUnitSpec {
@@ -47,13 +47,15 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
     windowStart: Instant = defaultWindowStart,
     windowEnd: Instant = defaultWindowEnd,
     resolvedAt: Instant = defaultResolvedAt,
-    email: Option[String] = None
+    email: Option[String] = None,
+    callbackResponse: Future[Option[MonthlyReconciliationReportCallback]] = Future.successful(None)
   ) = {
     when(mockRegistrationConnector.getRegistrationDetails(any())(any()))
       .thenReturn(Future.successful(registrationDetails))
     when(mockReportingStatusConnector.getReportingStatus(any())(any())).thenReturn(
       Future.successful(ReportingStatus(windowOpen, windowStart, windowEnd, resolvedAt))
     )
+    when(mockReportingConnector.getLatestMonthlyReportCallback(any())(any())).thenReturn(callbackResponse)
 
     applicationBuilder(email = email)
       .overrides(bind[Clock].toInstance(fixedClock))
@@ -151,7 +153,6 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
 
         status(result)                                   shouldBe OK
         doc.select("h1").text()                          shouldBe s"Manage $testCompanyName ISAs"
-        doc.text()                                         should include("The window for submitting your monthly report is now closed.")
         doc.text()                                         should include("Reporting period for July is closed.")
         doc.select(".govuk-notification-banner").isEmpty shouldBe true
       }
@@ -164,17 +165,130 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
         val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
         val doc    = Jsoup.parse(contentAsString(result))
 
-        status(result)                                   shouldBe OK
-        doc.select("h1").text()                          shouldBe s"Manage $testCompanyName ISAs"
-        doc.text()                                         should include(
-          "The monthly reporting period for July is now open. You can upload your June report. It closes at 11:59pm on 19 July."
+        status(result)          shouldBe OK
+        doc.select("h1").text() shouldBe s"Manage $testCompanyName ISAs"
+        doc.text()                should include(
+          "The reporting period for July is open. You can now:"
         )
-        doc.text()                                         should include("You have 11 days left to submit your monthly report.")
-        doc.text()                                         should include(
-          "The window for submitting your monthly report is now open. You can either download the Excel template file or continue to upload your monthly report."
-        )
-        doc.text()                                         should include("Reporting period for July is open. Upload your June report.")
+        doc.text()                should include("It closes at 11:59pm on 19 July.")
+        doc.text()                should include("You have 11 days left to submit your monthly report.")
+        val uploadLink   = doc.select("a:contains(upload your report)").first()
+        val templateLink = doc.select("a:contains(Download Excel template file)").first()
+        uploadLink.parent().parent()                     shouldBe templateLink.parent().parent()
         doc.select(".govuk-notification-banner").isEmpty shouldBe false
+      }
+    }
+
+    "show the reconciliation report for a received callback using its independent expiry countdown" in {
+      val callbackDate = Instant.parse("2026-06-30T12:00:00Z")
+      val callback     = MonthlyReconciliationReportCallback(
+        zReference = testZref,
+        taxYear = "2026-27",
+        month = 6,
+        status = MonthlyReconciliationReportCallbackStatus("CALLBACK_RECEIVED", callbackDate),
+        expiresAt = Instant.parse("2026-07-12T23:59:59Z")
+      )
+      val app          = application(
+        windowOpen = true,
+        registrationDetails = Some(testRegistrationDetails),
+        callbackResponse = Future.successful(Some(callback))
+      )
+
+      running(app) {
+        val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+        val doc    = Jsoup.parse(contentAsString(result))
+
+        status(result) shouldBe OK
+        val heading = doc.select("h2.govuk-heading-m:contains(June reconciliation report)").first()
+        heading.text()                      shouldBe "June reconciliation report"
+        heading.nextElementSibling().text() shouldBe "Your submission from June has issues to resolve."
+        val countdown = heading.nextElementSibling().nextElementSibling()
+        countdown.text()                              shouldBe "You have 4 days to download the full report."
+        countdown.select("a.govuk-link").attr("href") shouldBe "#"
+        doc.text()                                      should include("You have 11 days left to submit your monthly report.")
+        verify(mockReportingConnector).getLatestMonthlyReportCallback(eqTo(testZref))(any())
+      }
+    }
+
+    "show a live reconciliation report when the reporting window is closed" in {
+      val callback = MonthlyReconciliationReportCallback(
+        zReference = testZref,
+        taxYear = "2026-27",
+        month = 6,
+        status = MonthlyReconciliationReportCallbackStatus("CALLBACK_RECEIVED", defaultResolvedAt),
+        expiresAt = Instant.parse("2026-07-12T23:59:59Z")
+      )
+      val app      = application(
+        windowOpen = false,
+        windowEnd = defaultResolvedAt.minusSeconds(12 * 60 * 60),
+        registrationDetails = Some(testRegistrationDetails),
+        callbackResponse = Future.successful(Some(callback))
+      )
+
+      running(app) {
+        val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+        val doc    = Jsoup.parse(contentAsString(result))
+
+        status(result)                                                                            shouldBe OK
+        doc.select("h2:contains(June reconciliation report)").text()                              shouldBe "June reconciliation report"
+        doc.select("h2:contains(June reconciliation report)").first().nextElementSibling().text() shouldBe
+          "Your submission from June has issues to resolve."
+        doc.text()                                                                                  should include("You have 4 days to download the full report.")
+        doc.text()                                                                                  should include("Reporting period for July is closed.")
+        doc.select("a.govuk-link:contains(download the full report)").attr("href")                shouldBe "#"
+        doc.select(".govuk-notification-banner").isEmpty                                          shouldBe true
+        doc.select("a:contains(upload your report)").isEmpty                                      shouldBe true
+        val closedPeriod = doc.select("p:contains(Reporting period for July is closed.)").first()
+        val templateLink = closedPeriod.nextElementSibling().select("a:contains(Download Excel template file)")
+        templateLink.size()                                               shouldBe 1
+        templateLink.text()                                               shouldBe "Download Excel template file"
+        templateLink.first().parent().tagName()                           shouldBe "p"
+        doc.select("ul a:contains(Download Excel template file)").isEmpty shouldBe true
+        verify(mockReportingConnector).getLatestMonthlyReportCallback(eqTo(testZref))(any())
+      }
+    }
+
+    "not show reconciliation report content when no callback is found" in {
+      val app = application(
+        windowOpen = true,
+        registrationDetails = Some(testRegistrationDetails)
+      )
+
+      running(app) {
+        val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+        val doc    = Jsoup.parse(contentAsString(result))
+
+        status(result)                                           shouldBe OK
+        doc.select("h2:contains(reconciliation report)").isEmpty shouldBe true
+      }
+    }
+
+    "not show reconciliation report content when the callback lookup fails" in {
+      val app = application(
+        windowOpen = true,
+        registrationDetails = Some(testRegistrationDetails),
+        callbackResponse = Future.failed(new RuntimeException("Callback service unavailable"))
+      )
+
+      running(app) {
+        val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+        val doc    = Jsoup.parse(contentAsString(result))
+
+        status(result)                                           shouldBe OK
+        doc.select("h2:contains(reconciliation report)").isEmpty shouldBe true
+      }
+    }
+
+    "not show reconciliation report content when no callback is found and the reporting window is closed" in {
+      val app = application(windowOpen = false, registrationDetails = Some(testRegistrationDetails))
+
+      running(app) {
+        val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+        val doc    = Jsoup.parse(contentAsString(result))
+
+        status(result)                                           shouldBe OK
+        doc.select("h2:contains(reconciliation report)").isEmpty shouldBe true
+        verify(mockReportingConnector).getLatestMonthlyReportCallback(eqTo(testZref))(any())
       }
     }
 
@@ -191,19 +305,22 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
       }
     }
 
-    "link 'Upload your <month> report' to the disa-returns-frontend monthly report submission page when the window is open" in {
+    "show upload and template links when the window is open" in {
       val app = application(windowOpen = true, registrationDetails = Some(testRegistrationDetails))
 
       running(app) {
         val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
         val doc    = Jsoup.parse(contentAsString(result))
 
-        val submitReportLink = doc.select("a:contains(Upload your June report)")
-        submitReportLink.attr("href") shouldBe monthlyReportSubmissionUrl
+        val submitReportLink = doc.select("a:contains(upload your report)")
+        submitReportLink.attr("href")                                 shouldBe monthlyReportSubmissionUrl
+        doc.select("a:contains(download Excel template file)").size() shouldBe 1
+        submitReportLink.first().parent().parent()                    shouldBe
+          doc.select("a:contains(download Excel template file)").first().parent().parent()
       }
     }
 
-    "not show an upload report link when the window is closed" in {
+    "show a standalone template link without an upload link when the window is closed and there is no report" in {
       val app = application(windowOpen = false, registrationDetails = Some(testRegistrationDetails))
 
       running(app) {
@@ -211,6 +328,12 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
         val doc    = Jsoup.parse(contentAsString(result))
 
         doc.select(s"""a[href="$monthlyReportSubmissionUrl"]""").isEmpty shouldBe true
+        doc.select("a:contains(upload your report)").isEmpty             shouldBe true
+        val templateLink = doc.select("a:contains(Download Excel template file)")
+        templateLink.size()                                               shouldBe 1
+        templateLink.text()                                               shouldBe "Download Excel template file"
+        templateLink.first().parent().tagName()                           shouldBe "p"
+        doc.select("ul a:contains(Download Excel template file)").isEmpty shouldBe true
       }
     }
 
@@ -284,28 +407,33 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
         val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
         val doc    = Jsoup.parse(contentAsString(result))
 
-        doc.text() should include("It closes at 11:59pm on 25 July.")
-        doc.text() should include("You have 17 days left to submit your monthly report.")
-        doc.text() should include("Upload your June report")
-        doc.text() should not include "19 July"
-        doc.text() should not include "11 days left"
+        doc.text()                                                  should include("It closes at 11:59pm on 25 July.")
+        doc.text()                                                  should include("You have 17 days left to submit your monthly report.")
+        doc.select(".govuk-notification-banner").text()             should include("You can upload your June report.")
+        doc.select("a:contains(upload your report)").attr("href") shouldBe monthlyReportSubmissionUrl
+        doc.text()                                                  should not include "19 July"
+        doc.text()                                                  should not include "11 days left"
       }
     }
 
     "derive the reporting window and reporting period months from the overridden window end, not the local clock" in {
-      val juneWindowEnd = Instant.parse("2026-06-19T23:59:59Z")
-      val app           = application(
+      val juneWindowEnd  = Instant.parse("2026-06-19T23:59:59Z")
+      val juneResolvedAt = Instant.parse("2026-06-12T00:00:00Z")
+      val app            = application(
         windowOpen = true,
         registrationDetails = Some(testRegistrationDetails),
-        windowEnd = juneWindowEnd
+        windowEnd = juneWindowEnd,
+        resolvedAt = juneResolvedAt
       )
 
       running(app) {
         val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
         val doc    = Jsoup.parse(contentAsString(result))
 
-        doc.text() should include("Reporting period for June is open. Upload your May report.")
-        doc.text() should not include "July"
+        doc.text()                                                  should include("The reporting period for June is open. You can now:")
+        doc.select(".govuk-notification-banner").text()             should include("You can upload your May report.")
+        doc.select("a:contains(upload your report)").attr("href") shouldBe monthlyReportSubmissionUrl
+        doc.text()                                                  should not include "July"
       }
     }
 
