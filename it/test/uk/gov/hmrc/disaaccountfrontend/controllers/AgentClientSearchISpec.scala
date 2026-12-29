@@ -43,7 +43,9 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
 
   override def config: Map[String, Any] = super.config ++ Map(
     "microservice.services.disa-returns-submission.host" -> WiremockHelper.wiremockHost,
-    "microservice.services.disa-returns-submission.port" -> WiremockHelper.wiremockPort
+    "microservice.services.disa-returns-submission.port" -> WiremockHelper.wiremockPort,
+    "microservice.services.disa-reporting.host"          -> WiremockHelper.wiremockHost,
+    "microservice.services.disa-reporting.port"          -> WiremockHelper.wiremockPort
   )
 
   private lazy val repository = inject[UserAnswersRepository]
@@ -215,23 +217,66 @@ class AgentClientSearchISpec extends BaseIntegrationSpec {
         OK,
         reportingWindowStatus
       )
+      val reportingStatusPath = s"/disa-returns-submission/monthly/$canonicalClientZReference/reporting-status"
+      WiremockHelper.stubGet(reportingStatusPath, OK, reportingWindowStatus)
+      val callbackPath        = s"/monthly/$canonicalClientZReference/callbacks/reconciliation/latest"
       WiremockHelper.stubGet(
-        s"/disa-returns-submission/monthly/$canonicalClientZReference/reporting-status",
+        callbackPath,
         OK,
-        reportingWindowStatus
+        Json
+          .obj(
+            "zReference" -> canonicalClientZReference,
+            "taxYear"    -> "2026-27",
+            "month"      -> 6,
+            "status"     -> Json.obj("state" -> "CALLBACK_RECEIVED", "date" -> "2026-06-30T12:00:00Z"),
+            "expiresAt"  -> "2026-08-03T12:00:00Z"
+          )
+          .toString()
       )
 
       referenceInput(get(clientSearchEndpoint)) shouldBe canonicalClientZReference
       val portalResult = get(portal)
       val portalPage   = Jsoup.parse(contentAsString(portalResult))
-      status(portalResult)                                                                          shouldBe OK
-      portalPage.select("h1").text()                                                                shouldBe s"Manage $secondCompanyName ISAs"
-      portalPage.text()                                                                               should include(s"Z-reference number: $canonicalClientZReference")
-      portalPage.select("a").eachText()                                                               should contain(changeClientText)
+      status(portalResult)            shouldBe OK
+      portalPage.select("h1").text()  shouldBe s"Manage $secondCompanyName ISAs"
+      portalPage.text()                 should include(s"Z-reference number: $canonicalClientZReference")
+      portalPage.select("a").eachText() should contain(changeClientText)
+      val clientLinks   = portalPage.select(s"a[href='$clientSearchEndpoint']").first().closest("ul")
+      val reportHeading = clientLinks.nextElementSibling()
+      reportHeading.text()                                                                          shouldBe "June reconciliation report"
+      reportHeading.nextElementSibling().text()                                                     shouldBe "Your submission from June has issues to resolve."
       portalPage.select("a").eachText()                                                               should not contain maintenanceLinkText
       portalPage.select("h2:contains(Cessation)").isEmpty                                           shouldBe true
       portalPage.select("a:contains(Manage organisation information)").isEmpty                      shouldBe true
       portalPage.select("a[href='https://www.gov.uk/guidance/apply-to-be-an-isa-manager']").isEmpty shouldBe true
+
+      val closedStatus = Json.parse(reportingWindowStatus).as[JsObject] ++ Json.obj(
+        "reportingWindowOpen"  -> false,
+        "reportingWindowStart" -> "2026-08-06T00:00:00Z",
+        "reportingWindowEnd"   -> "2026-08-19T23:59:59Z",
+        "resolvedAt"           -> "2026-08-01T12:00:00Z"
+      )
+      WiremockHelper.stubGet(reportingStatusPath, OK, closedStatus.toString())
+      val closedResult = get(portal)
+      status(closedResult) shouldBe OK
+      val closedPage = Jsoup.parse(contentAsString(closedResult))
+      closedPage.select(".govuk-notification-banner").isEmpty shouldBe true
+      val closedReportHeading =
+        closedPage.selectFirst(s"a[href='$clientSearchEndpoint']").closest("ul").nextElementSibling()
+      closedReportHeading.text()                      shouldBe "June reconciliation report"
+      closedReportHeading.nextElementSibling().text() shouldBe "Your submission from June has issues to resolve."
+      val countdown = closedReportHeading.nextElementSibling().nextElementSibling()
+      countdown.text()                                            shouldBe "You have 2 days to download the full report."
+      countdown.select("a.govuk-link").attr("href")               shouldBe "#"
+      closedPage.select("a:contains(upload your report)").isEmpty shouldBe true
+      val closedPeriod = closedPage.select("p:contains(Reporting period for August is closed.)").first()
+      val templateLink = closedPeriod.nextElementSibling().select("a:contains(Download Excel template file)")
+      templateLink.size()                                                      shouldBe 1
+      templateLink.text()                                                      shouldBe "Download Excel template file"
+      templateLink.first().parent().tagName()                                  shouldBe "p"
+      closedPage.select("ul a:contains(Download Excel template file)").isEmpty shouldBe true
+
+      wireMockServer.verify(2, WM.getRequestedFor(WM.urlEqualTo(callbackPath)))
       wireMockServer.verify(2, WM.getRequestedFor(WM.urlEqualTo(clientLookup(canonicalClientZReference))))
       wireMockServer.verify(0, WM.getRequestedFor(WM.urlPathMatching("/etmp/registration/.*")))
     }

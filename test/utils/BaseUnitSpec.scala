@@ -67,6 +67,7 @@ abstract class BaseUnitSpec
   val mockUserAnswersRepository: UserAnswersRepository           = mock[UserAnswersRepository]
   val mockEmailVerificationConnector: EmailVerificationConnector = mock[EmailVerificationConnector]
   val mockReportingStatusConnector: ReportingStatusConnector     = mock[ReportingStatusConnector]
+  val mockReportingConnector: ReportingConnector                 = mock[ReportingConnector]
 
   override def beforeEach(): Unit = {
     Mockito.reset(
@@ -77,7 +78,8 @@ abstract class BaseUnitSpec
       mockRegistrationConnector,
       mockUserAnswersRepository,
       mockEmailVerificationConnector,
-      mockReportingStatusConnector
+      mockReportingStatusConnector,
+      mockReportingConnector
     )
 
     // Sane defaults for anything that constructs an AuthenticatedIdentifierAction directly from mockAppConfig.
@@ -133,6 +135,7 @@ abstract class BaseUnitSpec
         bind[UserAnswersRepository].toInstance(mockUserAnswersRepository),
         bind[EmailVerificationConnector].toInstance(mockEmailVerificationConnector),
         bind[ReportingStatusConnector].toInstance(mockReportingStatusConnector),
+        bind[ReportingConnector].toInstance(mockReportingConnector),
         bind[InternalAuthTokenInitialiser].to[NoOpInternalAuthTokenInitialiser]
       )
   }

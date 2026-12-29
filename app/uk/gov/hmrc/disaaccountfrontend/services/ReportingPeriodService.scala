@@ -18,19 +18,21 @@ package uk.gov.hmrc.disaaccountfrontend.services
 
 import java.time.format.{DateTimeFormatter, TextStyle}
 import java.time.temporal.ChronoUnit
-import java.time.{Clock, Instant, LocalDate}
+import java.time.*
 import java.util.Locale
 import javax.inject.{Inject, Singleton}
 
 @Singleton
 class ReportingPeriodService @Inject() (clock: Clock) {
 
-  private def monthName(date: LocalDate): String = date.getMonth.getDisplayName(TextStyle.FULL, Locale.UK)
+  def monthName(month: Int): String = Month.of(month).getDisplayName(TextStyle.FULL, Locale.UK)
 
-  def reportingWindowMonth(reportingWindowEnd: Instant): String = monthName(closingDate(reportingWindowEnd))
+  def reportingWindowMonth(reportingWindowEnd: Instant): String = monthName(
+    closingDate(reportingWindowEnd).getMonthValue
+  )
 
   def reportingPeriodMonth(reportingWindowEnd: Instant): String =
-    monthName(closingDate(reportingWindowEnd).minusMonths(1))
+    monthName(closingDate(reportingWindowEnd).minusMonths(1).getMonthValue)
 
   def closingDate(reportingWindowEnd: Instant): LocalDate = LocalDate.ofInstant(reportingWindowEnd, clock.getZone)
 
