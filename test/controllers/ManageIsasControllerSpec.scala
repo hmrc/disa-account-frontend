@@ -179,6 +179,36 @@ class ManageIsasControllerSpec extends BaseUnitSpec {
       }
     }
 
+    Seq(
+      "2026-07-18T09:00:00Z" -> "You have 1 day left",
+      "2026-07-19T09:00:00Z" -> "You have less than a day left"
+    ).foreach { case (date, countdown) =>
+      s"display '$countdown' for submission and reconciliation on $date" in {
+        val callback = MonthlyReconciliationReportCallback(
+          zReference = testZref,
+          taxYear = "2026-27",
+          month = 6,
+          status = MonthlyReconciliationReportCallbackStatus("CALLBACK_RECEIVED", defaultResolvedAt),
+          expiresAt = defaultWindowEnd
+        )
+        val app      = application(
+          windowOpen = true,
+          registrationDetails = Some(testRegistrationDetails),
+          resolvedAt = Instant.parse(date),
+          callbackResponse = Future.successful(Some(callback))
+        )
+
+        running(app) {
+          val result = route(app, FakeRequest(GET, manageIsasEndpoint)).value
+          val doc    = Jsoup.parse(contentAsString(result))
+
+          status(result) shouldBe OK
+          doc.text()       should include(s"$countdown to submit your monthly report.")
+          doc.text()       should include(s"$countdown to download the full report.")
+        }
+      }
+    }
+
     "show the reconciliation report for a received callback using its independent expiry countdown" in {
       val callbackDate = Instant.parse("2026-06-30T12:00:00Z")
       val callback     = MonthlyReconciliationReportCallback(

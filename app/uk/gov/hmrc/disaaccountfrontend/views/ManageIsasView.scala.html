@@ -43,11 +43,19 @@
     reconciliationReport: Option[ReconciliationReportViewModel] = None
 )(implicit request: RequestHeader, messages: Messages)
 
+@countdown(key: String, days: Int) = @{
+    days match {
+        case 0 => messages(s"$key.today")
+        case 1 => messages(s"$key.one")
+        case _ => messages(s"$key.other", days)
+    }
+}
+
 @notificationContent = {
     <p class="govuk-notification-banner__heading">
         @messages("manageIsas.important.windowOpen", reportingWindowMonth, reportingPeriodMonth, closingDateFormatted)
     </p>
-    <p class="govuk-notification-banner__heading">@messages("manageIsas.important.daysRemaining", daysRemaining)</p>
+    <p class="govuk-notification-banner__heading">@countdown("manageIsas.important.daysRemaining", daysRemaining)</p>
 }
 
 @heading = @{ messages("manageIsas.heading", companyName) }
@@ -73,11 +81,8 @@
         <h2 class="govuk-heading-m">@messages("manageIsas.reconciliationReport.heading", month)</h2>
         <p class="govuk-body">@messages("manageIsas.reconciliationReport.issues", month)</p>
         <p class="govuk-body">
-            @if(report.daysRemaining == 1) {
-                @messages("manageIsas.reconciliationReport.daysRemaining.one") <a class="govuk-link" href="#">@messages("manageIsas.reconciliationReport.downloadLink")</a>.
-            } else {
-                @messages("manageIsas.reconciliationReport.daysRemaining.other", report.daysRemaining) <a class="govuk-link" href="#">@messages("manageIsas.reconciliationReport.downloadLink")</a>.
-            }
+            @countdown("manageIsas.reconciliationReport.daysRemaining", report.daysRemaining)
+            <a class="govuk-link" href="#">@messages("manageIsas.reconciliationReport.downloadLink")</a>.
         </p>
         }
     }
